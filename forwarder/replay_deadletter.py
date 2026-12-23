@@ -84,8 +84,11 @@ def main():
         with open(tmp, "w") as f: f.writelines(still_failed)
         os.replace(tmp, DL_PATH)
     else:
-        os.replace(DL_PATH, DL_PATH + ".done")
-        print(f"all batches delivered; archived to {DL_PATH}.done")
+        # Timestamped: a fixed ".done" name overwrote the previous archive, which
+        # is how the 2026-09-06 one was lost when the 2026-11-13 backlog went in.
+        done = f"{DL_PATH}.done.{time.strftime('%Y%m%d-%H%M%S')}"
+        os.replace(DL_PATH, done)
+        print(f"all batches delivered; archived to {done}")
     return 0
 
 if __name__ == "__main__":

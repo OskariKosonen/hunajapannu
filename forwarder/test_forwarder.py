@@ -372,7 +372,23 @@ class SizeCapTests(unittest.TestCase):
         self.assertGreater(len(sent), 1)
         self.assertTrue(all(size < 1024 * 1024 for size in sent))
         self.assertFalse(os.path.exists(path))
-        self.assertTrue(os.path.exists(path + ".done"))
+        archives = [n for n in os.listdir(self.tmp.name) if n.startswith("deadletter.jsonl.done.")]
+        self.assertEqual(len(archives), 1)
+
+    def test_replay_never_overwrites_an_earlier_archive(self):
+        import replay_deadletter
+        path = os.path.join(self.tmp.name, "deadletter.jsonl")
+        with open(path + ".done", "w") as f:
+            f.write("earlier archive\n")
+        with open(path, "w") as f:
+            f.write(json.dumps({"ts": 1, "status": 413, "key": "events", "rows": [{"a": 1}]}) + "\n")
+
+        with mock.patch.object(replay_deadletter, "DL_PATH", path), \
+             mock.patch.object(replay_deadletter, "post", return_value=True), \
+             mock.patch("builtins.print"):
+            replay_deadletter.main()
+        with open(path + ".done") as f:
+            self.assertEqual(f.read(), "earlier archive\n")
 
     def test_replay_keeps_only_the_pieces_that_still_fail(self):
         import replay_deadletter

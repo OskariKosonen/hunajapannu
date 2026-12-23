@@ -56,7 +56,7 @@ curl 'https://hunajapannu.fi/api/public/cowrie/iocs?type=ips&hours=24&format=txt
 
 ## Testing and running locally
 
-184 integration checks in CI, plus 164 backend, 169 frontend and 49 forwarder unit tests.
+184 integration checks in CI, plus 164 backend, 169 frontend and 50 forwarder unit tests.
 
 ```sh
 tools/ci-local.sh                      # CI suite against a throwaway Postgres container
