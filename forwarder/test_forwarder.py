@@ -302,6 +302,97 @@ class PostBatchTests(unittest.TestCase):
         self.assertEqual(json.loads(req.data), {"events": [{"a": 1}]})
 
 
+class SizeCapTests(unittest.TestCase):
+    """nginx 413s bodies over 1 MB. On 2026-11-13 forty ~97 KB commands in a
+    row made eight batches of up to 4.3 MB, and every one of them was parked."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        p = mock.patch.object(forwarder, "STATE_PATH", os.path.join(self.tmp.name, "state.json"))
+        p.start(); self.addCleanup(p.stop)
+        p = mock.patch.object(forwarder.time, "sleep"); p.start(); self.addCleanup(p.stop)
+
+    def big_rows(self, n):
+        return [{"command": f"{i}:" + "x" * 97_000} for i in range(n)]
+
+    def test_small_batches_are_left_whole(self):
+        rows = [{"a": i} for i in range(100)]
+        self.assertEqual(forwarder.split_by_size(rows), [rows])
+
+    def test_every_chunk_fits_and_nothing_is_lost_or_reordered(self):
+        rows = self.big_rows(40)
+        chunks = forwarder.split_by_size(rows)
+        self.assertGreater(len(chunks), 1)
+        for chunk in chunks:
+            self.assertLessEqual(len(json.dumps({"events": chunk}).encode()), forwarder.BATCH_BYTES + 16)
+        self.assertEqual([r for c in chunks for r in c], rows)
+
+    def test_a_row_bigger_than_the_cap_goes_alone(self):
+        rows = [{"a": 1}, {"command": "x" * 2000}, {"a": 2}]
+        self.assertEqual(forwarder.split_by_size(rows, limit=1000), [[rows[0]], [rows[1]], [rows[2]]])
+
+    def test_an_oversized_batch_is_posted_in_pieces_under_nginx_limit(self):
+        captured = []
+        def capture(req, **_kw):
+            captured.append(req.data)
+            return FakeResponse(200)
+
+        with mock.patch.object(forwarder.urllib.request, "urlopen", side_effect=capture):
+            forwarder.post_batch("https://x/events", "events", self.big_rows(40))
+        self.assertGreater(len(captured), 1)
+        self.assertTrue(all(len(body) < 1024 * 1024 for body in captured))
+        self.assertEqual(sum(len(json.loads(b)["events"]) for b in captured), 40)
+
+    def test_a_rejected_piece_parks_only_its_own_rows(self):
+        rows = self.big_rows(20)
+        n = len(forwarder.split_by_size(rows))
+        with mock.patch.object(forwarder.urllib.request, "urlopen",
+                               side_effect=[http_error(422)] + [FakeResponse(200)] * (n - 1)):
+            forwarder.post_batch("https://x/events", "events", rows)
+        with open(os.path.join(self.tmp.name, "deadletter.jsonl")) as f:
+            parked = [json.loads(line) for line in f]
+        self.assertEqual(len(parked), 1)
+        self.assertEqual(parked[0]["rows"], forwarder.split_by_size(rows)[0])
+
+    def test_replay_re_splits_a_batch_parked_for_being_too_big(self):
+        import replay_deadletter
+        path = os.path.join(self.tmp.name, "deadletter.jsonl")
+        with open(path, "w") as f:
+            f.write(json.dumps({"ts": 1, "status": 413, "key": "events", "rows": self.big_rows(40)}) + "\n")
+        sent = []
+        def post(url, key, rows):
+            sent.append(len(json.dumps({key: rows}).encode()))
+            return True
+
+        with mock.patch.object(replay_deadletter, "DL_PATH", path), \
+             mock.patch.object(replay_deadletter, "post", side_effect=post), \
+             mock.patch("builtins.print"):
+            replay_deadletter.main()
+        self.assertGreater(len(sent), 1)
+        self.assertTrue(all(size < 1024 * 1024 for size in sent))
+        self.assertFalse(os.path.exists(path))
+        self.assertTrue(os.path.exists(path + ".done"))
+
+    def test_replay_keeps_only_the_pieces_that_still_fail(self):
+        import replay_deadletter
+        path = os.path.join(self.tmp.name, "deadletter.jsonl")
+        rows = self.big_rows(40)
+        with open(path, "w") as f:
+            f.write(json.dumps({"ts": 1, "status": 413, "key": "events", "rows": rows}) + "\n")
+        calls = iter([False] + [True] * 100)
+
+        with mock.patch.object(replay_deadletter, "DL_PATH", path), \
+             mock.patch.object(replay_deadletter, "post", side_effect=lambda *_a: next(calls)), \
+             mock.patch("builtins.print"):
+            replay_deadletter.main()
+        with open(path) as f:
+            kept = [json.loads(line) for line in f]
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0]["rows"], forwarder.split_by_size(rows)[0])
+        self.assertEqual(kept[0]["status"], 413)
+
+
 class DeadLetterTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

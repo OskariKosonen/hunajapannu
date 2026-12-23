@@ -18,6 +18,11 @@ STATE_PATH = os.environ.get("FWD_STATE", "/var/lib/cowrie-forwarder/state.json")
 BASE_URL   = os.environ["FWD_BASE_URL"].rstrip("/")
 TOKEN      = os.environ["FWD_TOKEN"]
 BATCH_MAX  = int(os.environ.get("FWD_BATCH_MAX", "100"))
+# nginx in front of the API 413s any body over 1 MB, its default
+# client_max_body_size. A row count alone does not bound that: on 2026-11-13 an
+# attacker pasted the same ~97 KB script into session after session, and eight
+# batches of 1.6-4.3 MB were parked. Every POST is also capped by size.
+BATCH_BYTES = int(os.environ.get("FWD_BATCH_BYTES", str(768 * 1024)))
 FLUSH_SECS = float(os.environ.get("FWD_FLUSH_SECS", "5"))
 DECOY_PORT = int(os.environ.get("FWD_DECOY_PORT", "22"))
 EVENTS_URL = f"{BASE_URL}/api/cowrie/events"
@@ -125,8 +130,25 @@ def dead_letter(key, rows, code):
     except OSError as e:
         sys.stderr.write(f"failed to dead-letter {len(rows)} {key} rows: {e}\n")
 
+def split_by_size(rows, limit=None):
+    """Split rows into runs whose JSON body stays under `limit` bytes. A row
+    bigger than the limit on its own still goes, alone: the backend decides
+    whether to take it, and if not only that one row is parked."""
+    limit = BATCH_BYTES if limit is None else limit
+    chunks, cur, size = [], [], 0
+    for row in rows:
+        n = len(json.dumps(row)) + 2  # the ", " separating it from the next row
+        if cur and size + n > limit:
+            chunks.append(cur); cur, size = [], 0
+        cur.append(row); size += n
+    if cur: chunks.append(cur)
+    return chunks
+
 def post_batch(url, key, rows):
-    if not rows: return
+    for chunk in split_by_size(rows):
+        post_chunk(url, key, chunk)
+
+def post_chunk(url, key, rows):
     data = json.dumps({key: rows}).encode(); backoff = 1
     while True:
         req = urllib.request.Request(url, data=data, method="POST")

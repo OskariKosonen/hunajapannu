@@ -18,6 +18,8 @@ import time
 import urllib.error
 import urllib.request
 
+from forwarder import split_by_size
+
 STATE_DIR = os.path.dirname(os.environ.get("FWD_STATE", "/var/lib/cowrie-forwarder/state.json"))
 DL_PATH   = os.environ.get("FWD_DEADLETTER", os.path.join(STATE_DIR, "deadletter.jsonl"))
 BASE_URL  = os.environ["FWD_BASE_URL"].rstrip("/")
@@ -65,10 +67,13 @@ def main():
         if key not in URLS or not rows:
             sys.stderr.write(
                 f"batch {i}: bad record (key={key!r}), keeping\n"); still_failed.append(ln); continue
-        if post(URLS[key], key, rows):
-            sent_batches += 1; sent_rows += len(rows)
-        else:
-            still_failed.append(ln)
+        # Re-split by size: batches parked with a 413 were too big for nginx,
+        # and sending them whole again would only park them again.
+        for chunk in split_by_size(rows):
+            if post(URLS[key], key, chunk):
+                sent_batches += 1; sent_rows += len(chunk)
+            else:
+                still_failed.append(json.dumps({**rec, "rows": chunk}) + "\n")
         if i % 100 == 0:
             print(f"  {i}/{len(lines)} batches processed ({sent_rows} rows delivered)")
 
