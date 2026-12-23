@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Nightly database backup, streamed to the Raspberry Pi.
+#
+# Streamed because the VPS volume cannot hold a second copy, and has filled up
+# three times. The Pi is the only other machine the VPS already reaches, sits
+# on another network in another building, and has the room.
+#
+# A dump becomes the newest backup only once it is complete and pg_restore has
+# read its table of contents back from the Pi. Older ones are pruned after
+# that, so a failing backup can never remove a good one.
+#
+# Runs as root to read the database as postgres and use admin's SSH key.
+# Destination in /etc/hunajapannu-backup.env, outside this public repository:
+#   BACKUP_HOST, BACKUP_PORT, BACKUP_USER
+set -euo pipefail
+
+: "${BACKUP_HOST:?}" "${BACKUP_PORT:?}" "${BACKUP_USER:?}"
+KEEP=${BACKUP_KEEP:-3}
+MIN_FREE_MB=${BACKUP_MIN_FREE_MB:-4096}
+DIR=backups/cowrie_db
+NAME=cowrie_db-$(date -u +%Y%m%dT%H%M%SZ).dump
+
+remote() {
+  runuser -u admin -- ssh -p "$BACKUP_PORT" -o BatchMode=yes -o ConnectTimeout=20 \
+    -o ServerAliveInterval=30 "$BACKUP_USER@$BACKUP_HOST" "$@"
+}
+
+remote "mkdir -p $DIR && chmod 700 backups $DIR && rm -f $DIR/*.partial"
+free=$(remote "df -m --output=avail $DIR | tail -1" | tr -d ' ')
+if [ "$free" -lt "$MIN_FREE_MB" ]; then
+  echo "only ${free} MB free on the backup host, need $MIN_FREE_MB; not starting" >&2
+  exit 1
+fi
+
+# nice/ionice: ingestion and the site matter more than finishing early.
+nice -n 15 ionice -c 3 runuser -u postgres -- \
+  pg_dump --format=custom --compress=zstd:6 cowrie_db |
+  remote "cat > $DIR/$NAME.partial"
+
+# pipefail caught a failed dump. This catches one that arrived unreadable.
+tables=$(remote "cat $DIR/$NAME.partial" | runuser -u postgres -- pg_restore --list | grep -c 'TABLE DATA')
+if [ "$tables" -lt 10 ]; then
+  echo "backup lists only $tables tables; keeping it as .partial and pruning nothing" >&2
+  exit 1
+fi
+
+remote "mv $DIR/$NAME.partial $DIR/$NAME && ls -1t $DIR/*.dump | tail -n +$((KEEP + 1)) | xargs -r rm --"
+echo "backup $NAME complete: $tables tables, $(remote "du -h $DIR/$NAME | cut -f1")"

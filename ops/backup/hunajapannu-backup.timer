@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly cowrie_db backup
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+RandomizedDelaySec=10min
+# A backup missed while the machine was off runs at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

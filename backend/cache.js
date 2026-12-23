@@ -20,6 +20,13 @@
  * regex-scans every unique command. `cached()` below is that single-flight,
  * shared, so a new endpoint gets it by default instead of by remembering.
  *
+ * Waiting. An expired entry used to be a miss, so once a minute somebody waited
+ * for the query: 4.4 s for /commands, 4.0 s for /sessions/featured and 8.7 s
+ * for /creds/anatomy, measured on 2026-12-24. An expired entry is now served as
+ * it is for up to STALE_MS longer while one refresh runs behind it. Only a cold
+ * start waits. These are leaderboards; nobody can tell a one-minute-old one from
+ * a three-minute-old one, but everybody can tell four seconds from none.
+ *
  * One trade-off worth knowing about: the /commands snapshot used to live in its
  * own Map, keyed only by record class, so it could never be evicted. It shares
  * this cache now, which means 500 distinct search keys inside one TTL window
@@ -29,7 +36,7 @@
  */
 
 const { LRUCache } = require('lru-cache');
-const { LEADERBOARD_CACHE_TTL_MS } = require('./config');
+const { LEADERBOARD_CACHE_TTL_MS, CACHE_STALE_MS } = require('./config');
 
 const leaderboardCache = new LRUCache({
   max: 500,
@@ -53,14 +60,25 @@ const inFlight = new Map();
  *
  * `ttl` overrides the default for this key; /summary is a minute either way but
  * keeps its own knob because it is the one endpoint on the critical path of
- * every page load.
+ * every page load. `stale` is how much longer an expired value may be served
+ * while it is refreshed; 0 makes expiry a miss.
  */
-function cached(key, produce, { ttl } = {}) {
+function cached(key, produce, { ttl = LEADERBOARD_CACHE_TTL_MS, stale = CACHE_STALE_MS } = {}) {
   const hit = leaderboardCache.get(key);
-  if (hit !== undefined) return Promise.resolve(hit);
+  // The entry lives for ttl + stale, so it is fresh while more than `stale` of
+  // that remains.
+  if (hit !== undefined && leaderboardCache.getRemainingTTL(key) > stale) return Promise.resolve(hit);
 
-  const pending = inFlight.get(key);
-  if (pending) return pending;
+  const flight = inFlight.get(key) || refresh(key, produce, ttl + stale);
+  if (hit === undefined) return flight;
+
+  // Nobody is waiting on this refresh, so its failure has to be handled here.
+  // The value on hand stays until it runs out, and the next request retries.
+  flight.catch((err) => console.error(`Background refresh of ${key.split(':')[0]} failed:`, err.message));
+  return Promise.resolve(hit);
+}
+
+function refresh(key, produce, lifetime) {
 
   // Promise.resolve().then() rather than calling produce() bare, so a producer
   // that throws synchronously rejects like one that throws asynchronously and
@@ -71,7 +89,9 @@ function cached(key, produce, { ttl } = {}) {
       // Dated from completion, not from when the request arrived. These queries
       // take a second or two, and dating the entry from before them shortened
       // every TTL by however long the database happened to take.
-      if (data != null) leaderboardCache.set(key, data, ttl ? { ttl } : undefined);
+      // "No answer" also retires the old answer, or a stale one would outlive it.
+      if (data != null) leaderboardCache.set(key, data, { ttl: lifetime });
+      else leaderboardCache.delete(key);
       return data;
     })
     .finally(() => {

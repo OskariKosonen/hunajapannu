@@ -1,0 +1,6 @@
+// Security updates install themselves daily. This was set to "0", and 89
+// packages, 45 of them security fixes, had piled up by 2026-12-24.
+// Reboots stay manual.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";

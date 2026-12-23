@@ -65,6 +65,9 @@ const DISK_LOW_FREE_MB = Number(process.env.DISK_LOW_FREE_MB || 2048);
 
 const SUMMARY_CACHE_TTL_MS = 60 * 1000; // 1 minute
 const LEADERBOARD_CACHE_TTL_MS = 60 * 1000; // 1 minute for top-N slices
+// How much longer an expired entry may be served while it is refreshed. The
+// cache warmer runs every two minutes, so in practice data is under three old.
+const CACHE_STALE_MS = Number(process.env.CACHE_STALE_MS ?? 10 * 60 * 1000);
 
 const RATE_LIMIT_CONFIG = {
   WINDOW_MS: 15 * 60 * 1000,  // 15 minutes
@@ -97,6 +100,7 @@ module.exports = {
   DISK_LOW_FREE_MB,
   SUMMARY_CACHE_TTL_MS,
   LEADERBOARD_CACHE_TTL_MS,
+  CACHE_STALE_MS,
   RATE_LIMIT_CONFIG,
   API_KEY,
   PORT,

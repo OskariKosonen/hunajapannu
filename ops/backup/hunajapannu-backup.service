@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up cowrie_db to the Raspberry Pi
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/hunajapannu-backup.env
+ExecStart=/usr/local/sbin/hunajapannu-backup
+TimeoutStartSec=2h

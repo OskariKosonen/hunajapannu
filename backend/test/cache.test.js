@@ -125,12 +125,71 @@ describe('cached', () => {
   });
 
   test('honours a per-key ttl override', async () => {
-    // /summary keeps its own knob because it is on the critical path of every
-    // page load. The default TTL is a minute, so if the override were ignored
-    // the second call below would still be a hit.
+    // The default TTL is a minute, so if the override were ignored the second
+    // call below would still be a hit.
     leaderboardCache.clear();
-    assert.equal(await cached('c9', async () => 'first', { ttl: 20 }), 'first');
+    const opts = { ttl: 20, stale: 0 };
+    assert.equal(await cached('c9', async () => 'first', opts), 'first');
     await sleep(40);
-    assert.equal(await cached('c9', async () => 'second'), 'second');
+    assert.equal(await cached('c9', async () => 'second', opts), 'second');
+  });
+});
+
+describe('an expired entry', () => {
+  const opts = { ttl: 20, stale: 1000 };
+
+  test('is served at once while a single refresh runs behind it', async () => {
+    leaderboardCache.clear();
+    await cached('s1', async () => 'old', opts);
+    await sleep(40);
+
+    let calls = 0;
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const slow = async () => { calls += 1; await gate; return 'new'; };
+
+    // The gate is still shut, so neither of these can have waited for it.
+    assert.equal(await cached('s1', slow, opts), 'old');
+    assert.equal(await cached('s1', slow, opts), 'old');
+    await sleep(0);
+    assert.equal(calls, 1, 'one refresh, however many readers');
+
+    release();
+    await inFlight.get('s1');
+    assert.equal(await cached('s1', slow, opts), 'new');
+    assert.equal(calls, 1);
+  });
+
+  test('survives a failed refresh, and the next read tries again', async (t) => {
+    leaderboardCache.clear();
+    t.mock.method(console, 'error', () => {});
+    await cached('s2', async () => 'old', opts);
+    await sleep(40);
+
+    let calls = 0;
+    const broken = async () => { calls += 1; throw new Error('database is down'); };
+    assert.equal(await cached('s2', broken, opts), 'old');
+    await sleep(5);
+    assert.equal(await cached('s2', broken, opts), 'old');
+    await sleep(5);
+    assert.equal(calls, 2);
+    assert.equal(inFlight.has('s2'), false);
+  });
+
+  test('is retired when the refresh finds there is no longer an answer', async () => {
+    leaderboardCache.clear();
+    await cached('s3', async () => 'old', opts);
+    await sleep(40);
+    assert.equal(await cached('s3', async () => null, opts), 'old');
+    await sleep(5);
+    assert.equal(await cached('s3', async () => null, opts), null);
+  });
+
+  test('is a miss once the stale window has passed too', async () => {
+    leaderboardCache.clear();
+    const brief = { ttl: 10, stale: 10 };
+    await cached('s4', async () => 'old', brief);
+    await sleep(50);
+    assert.equal(await cached('s4', async () => 'new', brief), 'new');
   });
 });
