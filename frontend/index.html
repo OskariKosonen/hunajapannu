@@ -6,6 +6,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Hunajapannu.fi</title>
+    <!-- Asked for with the page and not after the stylesheet, so the first
+         headline is already set in it. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2"
+      crossorigin
+    />
 
     <!-- The site is shared from a LinkedIn profile, so a pasted link needs to
          render as something other than a bare URL. -->
@@ -14,7 +23,7 @@
       content="What bots do when they find a badly secured server: millions of real attacks on a Raspberry Pi in Finland, replayed step by step and explained in plain English."
     />
     <meta name="author" content="Oskari Kosonen" />
-    <meta name="theme-color" content="#040706" />
+    <meta name="theme-color" content="#0c1613" />
     <link rel="canonical" href="https://hunajapannu.fi/" />
 
     <meta property="og:type" content="website" />
@@ -45,8 +54,8 @@
       <div
         style="
           min-height: 100vh;
-          background: #040706;
-          color: #9db8ab;
+          background: #0c1613;
+          color: #b5bfb3;
           font-family: system-ui, sans-serif;
           display: flex;
           align-items: center;
@@ -56,12 +65,12 @@
         "
       >
         <div>
-          <h1 style="color: #e2f0e9">hunajapannu.fi</h1>
+          <h1 style="color: #f2ecdd">hunajapannu.fi</h1>
           <p>
             This dashboard renders live honeypot data in the browser, so it needs
             JavaScript enabled.
           </p>
-          <p style="font-size: 0.85rem; color: #6e8c7e">
+          <p style="font-size: 0.85rem; color: #8c9c91">
             The data itself is available without it, from the public JSON API at
             <code>/api/public/cowrie/</code>.
           </p>

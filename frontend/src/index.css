@@ -1,38 +1,57 @@
+/*
+ * What the page falls back to until Inter arrives, sized to match it: the
+ * same line breaks before and after, so the swap moves nothing.
+ */
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Helvetica Neue");
+  size-adjust: 104%;
+  ascent-override: 93%;
+  descent-override: 23%;
+  line-gap-override: 0%;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /*
  * Design tokens. Bare RGB channels so Tailwind's opacity modifiers work on
- * them (see tailwind.config.cjs). Same black-and-emerald colourway as before,
- * reduced to a handful of roles: surfaces, borders, three text tiers, one
- * accent, and three colours that only ever carry meaning.
+ * them (see tailwind.config.cjs).
+ *
+ * Cream text on bottle green. Two colours do all the talking: emerald is data
+ * and links, honey is the question being asked and whatever the reader has
+ * picked. The ratio beside a colour is its contrast against the canvas.
  */
 :root {
-  --canvas: 4 7 6;
-  --surface: 10 15 13;
-  --surface-2: 15 22 19;
-  --surface-3: 21 30 26;
+  --canvas: 12 22 19; /* #0C1613 */
+  --surface: 12 22 19; /* no panels: the same as the page */
+  --surface-2: 19 33 28; /* #13211C, row hover, the follow bar, dialogs */
+  --surface-3: 28 45 38;
 
-  --line: 28 43 36;
-  --line-strong: 40 62 52;
+  --line: 35 54 46; /* #23362E, hairlines between rows */
+  --line-strong: 101 119 109; /* #65776D 3.9, control borders and axes */
 
-  --fg: 226 240 233;
-  --fg-muted: 157 184 171;
-  --fg-subtle: 110 140 126;
+  --fg: 242 236 221; /* #F2ECDD 15.6 */
+  --fg-muted: 181 191 179; /* #B5BFB3 9.7 */
+  --fg-subtle: 140 156 145; /* #8C9C91 6.4, the quietest text there is */
 
-  --accent: 52 211 153;
-  --accent-strong: 16 185 129;
-  --accent-fg: 2 44 34;
+  --accent: 52 211 153; /* #34D399 9.6 */
+  --accent-strong: 35 154 112;
+  --accent-fg: 12 22 19;
 
-  --danger: 248 113 113;
-  --warn: 251 191 36;
-  --info: 103 232 249;
+  /* Marks in charts, strongest first. The last two are too faint to carry
+     meaning alone: textures, tracks and the low steps of a scale. */
+  --data: 35 154 112; /* #239A70 5.2 */
+  --data-2: 26 107 80; /* #1A6B50 2.9 */
+  --data-3: 28 74 58; /* #1C4A3A 1.8 */
 
-  /* The logo's honey amber, and the deeper tone of its lid. Brand only:
-     never used for data or status. */
-  --honey: 245 179 53;
-  --honey-deep: 217 150 31;
+  --honey: 245 179 53; /* #F5B335 10.0 */
+  --honey-deep: 217 150 31; /* the lid of the pot in the logo */
+
+  --danger: 244 154 134; /* #F49A86 8.6, errors only */
+  --warn: 245 179 53;
+  --info: 242 236 221;
 
   color-scheme: dark;
 }
@@ -40,68 +59,113 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    /* Links to a part of a page stop below the sticky header. */
+    scroll-padding-top: 5.5rem;
   }
 
   body {
     @apply bg-canvas text-fg font-sans text-base antialiased;
+    font-optical-sizing: auto;
     font-feature-settings: "cv11", "ss01";
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   table {
     font-variant-numeric: tabular-nums;
   }
 
+  /* One indicator for everything that can take focus. Honey, because focus is
+     the keyboard's way of pointing at something. */
   :focus-visible {
-    outline: 2px solid rgb(var(--accent));
-    outline-offset: 2px;
+    outline: 2px solid rgb(var(--honey));
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  /* A heading takes focus after a navigation so that screen readers start
+     there. It is not a control, so it shows no ring. */
+  h1:focus {
+    outline: none;
   }
 
   ::selection {
-    background: rgb(var(--accent) / 0.3);
+    background: rgb(var(--honey));
+    color: rgb(var(--canvas));
   }
+}
+
+@layer components {
+  /* The page's column. */
+  .wrap {
+    width: 100%;
+    max-width: 85rem;
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+
+  /*
+   * A figure as wide as the window, from inside .wrap. Measured against <main>
+   * (the container) and not 100vw, which counts the scrollbar and would let the
+   * page scroll sideways.
+   */
+  .bleed {
+    width: 100cqw;
+    margin-left: calc(50% - 50cqw);
+  }
+
+  /* Lines something inside .bleed up with the column again. */
+  .bleed-start {
+    padding-left: max(var(--gutter), calc(50cqw - 42.5rem + var(--gutter)));
+  }
+
+  /* A link in a sentence: cream with an emerald rule, honey when touched. */
+  .link {
+    text-decoration-line: underline;
+    text-decoration-color: rgb(var(--data));
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.22em;
+    transition: color 0.12s, text-decoration-color 0.12s;
+  }
+  .link:hover {
+    color: rgb(var(--honey));
+    text-decoration-color: rgb(var(--honey));
+  }
+
+  /* Words of a sentence that filter what is below it. Works at any size. */
+  .clause {
+    text-decoration-line: underline;
+    text-decoration-color: rgb(var(--data));
+    text-decoration-thickness: max(1.5px, 0.055em);
+    text-underline-offset: 0.14em;
+    transition: color 0.12s, text-decoration-color 0.12s;
+  }
+  .clause:hover,
+  .clause[aria-pressed="true"],
+  .clause[aria-current="true"] {
+    color: rgb(var(--honey));
+    text-decoration-color: rgb(var(--honey));
+  }
+
+  /* Copied from the log. No ligatures: an attacker typed two characters. */
+  .mono {
+    font-family: theme("fontFamily.mono");
+    font-size: 0.93em;
+    font-feature-settings: "liga" 0, "calt" 0;
+  }
+}
+
+:root {
+  --gutter: clamp(16px, 4.6vw, 64px);
 }
 
 .custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgb(var(--line-strong)) transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  height: 8px;
-  width: 8px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgb(var(--line-strong));
-  border-radius: 9999px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--fg-subtle));
-  background-clip: padding-box;
-}
-
-/* The attack replay auto-scrolls to keep the newest line in view, so the row
-   at the top of the box is almost always sliced through the middle and reads
-   as a rendering fault. Fading the first line or so turns that clip into an
-   obvious "there is more above". */
-.fade-scroll-top {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.4rem);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 1.4rem);
-}
-
-.hide-native-scrollbar {
-  scrollbar-width: none;
-}
-
-.hide-native-scrollbar::-webkit-scrollbar {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
