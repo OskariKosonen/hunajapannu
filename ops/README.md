@@ -10,7 +10,7 @@ root, and the deploy account does not have it.
 | [`nginx/security-headers.conf`](nginx/security-headers.conf) | `/etc/nginx/snippets/hunajapannu-security-headers.conf` | Content Security Policy and friends. The site displays text written by attackers |
 | [`nginx/cloudflare-realip.conf`](nginx/cloudflare-realip.conf) | `/etc/nginx/conf.d/cloudflare-realip.conf` | Per-visitor rate limiting behind Cloudflare, without logging visitor addresses |
 | [`postgresql/tuning.conf`](postgresql/tuning.conf) | `/etc/postgresql/16/main/conf.d/tuning.conf` | Settings sized to the machine instead of the packaged defaults |
-| [`backup/`](backup/) | `/usr/local/sbin`, `/etc/systemd/system` | Nightly dump streamed to the Raspberry Pi, verified before older ones are pruned |
+| [`backup/`](backup/) | `/usr/local/sbin`, `/etc/systemd/system` | Nightly dump streamed to the Raspberry Pi, checksummed before older ones are pruned |
 | [`apt/20auto-upgrades`](apt/20auto-upgrades) | `/etc/apt/apt.conf.d/20auto-upgrades` | Daily security updates |
 | [`warm-cache.sh`](warm-cache.sh) | run from cron every two minutes | Keeps the slow queries out of visitors' way |
 

@@ -5,9 +5,10 @@
 # three times. The Pi is the only other machine the VPS already reaches, sits
 # on another network in another building, and has the room.
 #
-# A dump becomes the newest backup only once it is complete and pg_restore has
-# read its table of contents back from the Pi. Older ones are pruned after
-# that, so a failing backup can never remove a good one.
+# A dump becomes the newest backup only once its checksum, taken here while it
+# is sent, matches the file on the Pi, and pg_restore can read its table of
+# contents. Older ones are pruned after that, so a failing backup can never
+# remove a good one.
 #
 # Runs as root to read the database as postgres and use admin's SSH key.
 # Destination in /etc/hunajapannu-backup.env, outside this public repository:
@@ -32,15 +33,29 @@ if [ "$free" -lt "$MIN_FREE_MB" ]; then
   exit 1
 fi
 
+sum=$(mktemp)
+trap 'rm -f "$sum"' EXIT
+
 # nice/ionice: ingestion and the site matter more than finishing early.
 nice -n 15 ionice -c 3 runuser -u postgres -- \
   pg_dump --format=custom --compress=zstd:6 cowrie_db |
+  tee >(sha256sum | cut -d' ' -f1 >"$sum") |
   remote "cat > $DIR/$NAME.partial"
 
-# pipefail caught a failed dump. This catches one that arrived unreadable.
-tables=$(remote "cat $DIR/$NAME.partial" | runuser -u postgres -- pg_restore --list | grep -c 'TABLE DATA')
+there=$(remote "sha256sum $DIR/$NAME.partial" | cut -d' ' -f1)
+# The substitution above runs in the background and may finish after the pipe.
+for _ in $(seq 10); do [ -s "$sum" ] && break; sleep 1; done
+if [ -z "$there" ] || [ "$there" != "$(cat "$sum")" ]; then
+  echo "checksum on the backup host does not match; pruning nothing" >&2
+  exit 1
+fi
+
+# The table of contents is at the front of the file. pg_restore stops reading
+# after it, so it gets a bounded piece rather than a pipe it would break.
+tables=$(remote "head -c 32M $DIR/$NAME.partial" | { runuser -u postgres -- pg_restore --list; cat >/dev/null; } |
+  grep -c 'TABLE DATA' || true)
 if [ "$tables" -lt 10 ]; then
-  echo "backup lists only $tables tables; keeping it as .partial and pruning nothing" >&2
+  echo "backup lists only $tables tables; pruning nothing" >&2
   exit 1
 fi
 
