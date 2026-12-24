@@ -1,16 +1,21 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { axisTicks } from "../lib/axis";
-import PasswordAnatomy from "../components/PasswordAnatomy";
+import PasswordKinds from "../components/figures/PasswordKinds";
+import LengthBars from "../components/figures/LengthBars";
+import CredentialsTable from "../components/CredentialsTable";
+import RelayAttempts from "../components/RelayAttempts";
+import { medianLength, passwordKind } from "../lib/passwords";
 import ConcentrationPanel from "../components/ConcentrationPanel";
 import ClientsPanel from "../components/ClientsPanel";
-import TunnelsPanel from "../components/TunnelsPanel";
-import TopCredentialsPanel from "../components/TopCredentialsPanel";
 import TopMalwarePanel from "../components/TopMalwarePanel";
 import { clientFamily, groupClients } from "../lib/sshClients";
 import { formatDate } from "../lib/format";
 
 const noop = () => {};
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
 
 describe("chart axis", () => {
   it("does not leave half the plot empty above the peak", () => {
@@ -64,7 +69,7 @@ describe("SSH client families", () => {
   });
 });
 
-describe("PasswordAnatomy", () => {
+describe("what passwords are made of", () => {
   const data = {
     attempts: 100,
     kinds: { same: 30, digits: 25, letters: 20, mixed: 20, empty: 5 },
@@ -74,25 +79,33 @@ describe("PasswordAnatomy", () => {
       { length: 8, attempts: 45 },
       { length: 14, attempts: 10 },
     ],
-    topUsernames: [{ username: "root", total: 40 }],
   };
 
-  it("shows every kind, with its share", () => {
-    render(<PasswordAnatomy data={data} />);
-    expect(screen.getByText("The username again")).toBeInTheDocument();
-    expect(screen.getByText("30.0%")).toBeInTheDocument();
+  it("shows every kind there is, with its share, as a way to light the pairs", () => {
+    const { rerender } = render(<PasswordKinds anatomy={data} active="same" />);
+    const same = screen.getByRole("link", { name: /^The username again/ });
+    expect(same).toHaveAttribute("aria-current", "true");
+    expect(same).toHaveTextContent("30%");
+    expect(screen.getByRole("link", { name: /^Digits only/ })).toHaveAttribute("href", "/?kind=digits");
     expect(screen.getByText("No password")).toBeInTheDocument();
+    rerender(<PasswordKinds anatomy={{ ...data, kinds: { ...data.kinds, empty: 0 } }} active="same" />);
+    expect(screen.queryByText("No password")).toBeNull();
+  });
+
+  it("sorts a login the way the API does", () => {
+    const kinds = [["a", ""], ["1", "1"], ["a", "123"], ["a", "abc"], ["a", "abc1"], ["a", "ä"]];
+    expect(kinds.map(([username, password]) => passwordKind({ username, password }))).toEqual(["empty", "same", "digits", "letters", "mixed", "mixed"]);
   });
 
   it("finds the length half of all guesses stay under", () => {
-    render(<PasswordAnatomy data={data} />);
-    expect(screen.getByText("8 characters")).toBeInTheDocument();
-    expect(screen.getByText("10.0%")).toBeInTheDocument();
+    expect(medianLength(data.lengths, 100)).toBe(8);
+    expect(medianLength([], 100)).toBeNull();
   });
 
-  it("says so when there is nothing yet", () => {
-    render(<PasswordAnatomy data={{ attempts: 0 }} />);
-    expect(screen.getByText(/no login attempts yet/i)).toBeInTheDocument();
+  it("draws the lengths and names the most common", () => {
+    render(<LengthBars lengths={data.lengths} attempts={100} />);
+    expect(screen.getByRole("img")).toHaveAccessibleName("Guesses by password length. The most, 45, have 8 characters.");
+    expect(screen.getByText("8 characters").closest("p")).toHaveTextContent("45 guesses, 45.0% of all.");
   });
 });
 
@@ -143,45 +156,52 @@ describe("ClientsPanel", () => {
   });
 });
 
-describe("TunnelsPanel", () => {
+describe("RelayAttempts", () => {
   it("names what each destination port is for", () => {
     render(
-      <TunnelsPanel
-        data={{
-          days: 30,
-          requests: 9,
-          sources: 2,
-          destinations: 1,
-          ports: [{ dst_port: 25, requests: 9, sources: 2 }],
-          hosts: [{ dst_host: "smtp.example.com", dst_port: 25, requests: 9, sources: 2 }],
+      <RelayAttempts
+        api={{
+          raw: {
+            days: 30,
+            requests: 9,
+            sources: 2,
+            destinations: 1,
+            ports: [{ dst_port: 25, requests: 9, sources: 2 }, { dst_port: 2535, requests: 1, sources: 1 }],
+            hosts: [{ dst_host: "smtp.example.com", dst_port: 25, requests: 9, sources: 2 }],
+          },
         }}
       />
     );
-    expect(screen.getByText("email (SMTP)")).toBeInTheDocument();
+    expect(screen.getByText("Sending email")).toHaveTextContent("Sending email port 25");
+    expect(screen.getByText("Something else")).toHaveTextContent("port 2535");
     expect(screen.getByText("smtp.example.com")).toBeInTheDocument();
   });
 });
 
 describe("long tables", () => {
   const creds = Array.from({ length: 60 }, (_, i) => ({ username: `u${i}`, password: `p${i}`, total: 60 - i, unique_ips: 1 }));
+  const answer = (rows, total) => {
+    global.fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ rows, total }) }));
+  };
 
-  it("show a page, then more on request, instead of a scroll box", () => {
-    render(<TopCredentialsPanel creds={creds} credsTotal={1000} credsError="" credsLoading={false} search="" onSearch={noop} />);
-    expect(screen.getByText("u24")).toBeInTheDocument();
-    expect(screen.queryByText("u25")).toBeNull();
+  it("show a page, then more on request, instead of a scroll box", async () => {
+    answer(creds, 1000);
+    render(<CredentialsTable />);
+    expect(await screen.findByText("u24 / p24")).toBeInTheDocument();
+    expect(screen.queryByText("u25 / p25")).toBeNull();
     expect(screen.getByText(/Showing 25 of 1,000/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show 25 more" }));
-    expect(screen.getByText("u49")).toBeInTheDocument();
+    expect(screen.getByText("u49 / p49")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show 10 more" }));
     expect(screen.getByText(/Search to find the rest/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /more/ })).toBeNull();
   });
 
-  it("draw no footer when everything fits", () => {
-    const { container } = render(
-      <TopCredentialsPanel creds={creds.slice(0, 3)} credsTotal={3} credsError="" credsLoading={false} search="" onSearch={noop} />
-    );
-    expect(container.querySelector("footer")).toBeNull();
+  it("have nothing under them when everything fits", async () => {
+    answer(creds.slice(0, 3), 3);
+    render(<CredentialsTable />);
+    expect(await screen.findByText("u0 / p0")).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing/)).toBeNull();
   });
 });
 

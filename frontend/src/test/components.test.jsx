@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import ErrorBoundary from "../components/common/ErrorBoundary";
-import CommandsPanel from "../components/CommandsPanel";
+import CommandsTable from "../components/CommandsTable";
+import CommandText from "../components/CommandText";
+import TechniqueList from "../components/TechniqueList";
 import PasswordCheck from "../components/PasswordCheck";
+import { describeProbe } from "../lib/probeRules";
 
 const noop = () => {};
 
@@ -29,48 +32,91 @@ describe("ErrorBoundary", () => {
   });
 });
 
-describe("CommandsPanel", () => {
-  const props = {
-    commands: [{ command: "rm -rf /", total: 5, unique_ips: 2, tags: ["T1490"] }],
-    commandsError: "", commandsLoading: false, commandsTotal: 1,
-    commandFilter: "all", setCommandFilter: noop,
-    commandTagCounts: { T1490: 1, T1105: 0 },
-    mitreSignatures: [
-      { id: "T1490", name: "Impact (T1490)", description: "d", badgeColor: "" },
-      { id: "T1105", name: "Ingress (T1105)", description: "d", badgeColor: "" },
-    ],
-    mitreById: { T1490: { id: "T1490", name: "Impact (T1490)", badgeColor: "" } },
-    search: "", onSearch: noop, pageSize: 100,
+describe("CommandsTable", () => {
+  const answer = (rows, more = {}) => {
+    global.fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ rows, total: rows.length, ...more }) }));
   };
+  afterEach(() => { window.history.replaceState(null, "", "/"); });
 
-  it("tags rows from the ids the API returns", () => {
-    const { container } = render(<CommandsPanel {...props} />);
-    expect(screen.getByText("rm -rf /")).toBeInTheDocument();
-    const row = container.querySelector("tbody tr");
-    expect(within(row).getByText("Impact")).toBeInTheDocument();
-    expect(within(row).getByText("T1490")).toBeInTheDocument();
+  it("says what a command does first, and shows the command under it", async () => {
+    answer([{ command: "uname -a", total: 91383, unique_ips: 325, tags: ["T1082"] }]);
+    render(<CommandsTable />);
+    const row = (await screen.findByText("uname -a")).closest("tr");
+    expect(row).toHaveTextContent(/^Asks for the system's name, version and processor type\s*uname -a/);
+    expect(within(row).getByText("91,383")).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: "Looks up system details" })).toHaveAttribute("href", "/?tag=T1082");
+    expect(within(row).getByText("T1082")).toBeInTheDocument();
   });
 
-  it("disables technique chips that match nothing", () => {
-    render(<CommandsPanel {...props} />);
-    expect(screen.getByRole("button", { name: /Ingress \(T1105\), 0 commands/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Impact \(T1490\), 1 command$/ })).toBeEnabled();
+  it("explains the chosen technique on the page, and lets go of it", async () => {
+    window.history.replaceState(null, "", "/?tag=T1105&cmd=x");
+    answer([]);
+    render(<CommandsTable />);
+    expect(screen.getByText(/Uses a download program/)).toBeInTheDocument();
+    expect(await screen.findByText("No command matches that.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show every technique" }));
+    expect(window.location.search).toBe("?cmd=x");
   });
 
-  it("separates thousands in the counts", () => {
-    render(<CommandsPanel {...props} commands={[{ command: "uname -a", total: 91383, unique_ips: 325, tags: [] }]} />);
-    expect(screen.getByText("91,383")).toBeInTheDocument();
+  it("never asks for the classes that are not commands", async () => {
+    window.history.replaceState(null, "", "/?tag=all&class=all");
+    answer([]);
+    render(<CommandsTable />);
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    expect(String(global.fetch.mock.calls)).not.toMatch(/class=/);
   });
 
-  it("explains an empty result differently when a filter is active", () => {
-    render(<CommandsPanel {...props} commands={[]} commandFilter="T1105" />);
-    expect(screen.getByText(/no commands match the current search or filter/i)).toBeInTheDocument();
-  });
-
-  it("survives rows the API sent without a tags array", () => {
+  it("survives rows the API sent without a tags array", async () => {
     // Guards the class of bug that used to blank the page: an unexpected shape.
-    render(<CommandsPanel {...props} commands={[{ command: "ls", total: 1, unique_ips: 1 }]} />);
-    expect(screen.getByText("ls")).toBeInTheDocument();
+    answer([{ command: "ls", total: 1, unique_ips: 1 }]);
+    render(<CommandsTable />);
+    expect(await screen.findByText("ls")).toBeInTheDocument();
+  });
+});
+
+describe("CommandText", () => {
+  it("folds a long command, past the path it starts by setting", () => {
+    const command = `export PATH=/usr/bin:/bin:$PATH; uptime; ${"echo a; ".repeat(40)}`;
+    render(<CommandText command={command} />);
+    expect(screen.getByText(/^… uptime; echo a/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Show all \d+ characters$/ }));
+    expect(screen.getByText(/^export PATH=/)).toBeInTheDocument();
+  });
+
+  it("leaves out serial numbers", () => {
+    render(<CommandText command="echo RUN_1775216954_1_2_3_4_END" />);
+    expect(screen.getByText("echo RUN_…_END")).toBeInTheDocument();
+  });
+});
+
+describe("TechniqueList", () => {
+  const techniques = [
+    { id: "T1490", name: "Impact (T1490)", description: "d" },
+    { id: "T1105", name: "Ingress Tool Transfer (T1105)", description: "d" },
+    { id: "T9999", name: "Something New (T9999)", description: "not known here yet" },
+  ];
+
+  it("puts the plain name first, explains it, and links only what matches something", () => {
+    render(<TechniqueList techniques={techniques} counts={{ T1490: 1, T1105: 0, T9999: 3 }} active="T1490" />);
+    const link = screen.getByRole("link", { name: /^Deletes or overwrites T1490/ });
+    expect(link).toHaveAttribute("aria-current", "true");
+    expect(link).toHaveTextContent("Deletes folders, unlocks protected files");
+    expect(screen.queryByRole("link", { name: /T1105/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /^Something New T9999/ })).toHaveTextContent("Not known here yet.");
+  });
+});
+
+describe("describeProbe", () => {
+  it("leads with the most telling check and lists the rest", () => {
+    expect(describeProbe(["cpu-inspection", "uptime-inspection", "virt-detection-tool"])).toEqual({
+      title: "Runs a program that can tell a virtual machine from a real one",
+      also: "It also looks at the processor and how long it has run.",
+    });
+  });
+  it("copes with ordinary checks alone, and with a rule it does not know", () => {
+    expect(describeProbe(["cpu-inspection", "memory-inspection"]).title).toBe("Looks at the processor and the memory, all at once");
+    expect(describeProbe(["new-rule"]).title).toBe("new-rule");
+    expect(describeProbe().title).toBe("Looks like a check");
   });
 });
 
@@ -79,7 +125,6 @@ describe("PasswordCheck", () => {
   const HASH = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92";
   const props = {
     endpoint: "/api/public/cowrie/passwords/range",
-    uniqueCredCount: 203819,
   };
 
   const typeAndCheck = async (value) => {
@@ -143,7 +188,7 @@ describe("PasswordCheck", () => {
     );
     render(<PasswordCheck {...props} />);
     await typeAndCheck("123456");
-    expect(await screen.findByText(/not in this corpus/i)).toBeInTheDocument();
+    expect(await screen.findByText(/no bot has tried it here/i)).toBeInTheDocument();
   });
 
   it("surfaces a failed lookup instead of implying the password is safe", async () => {
@@ -151,7 +196,7 @@ describe("PasswordCheck", () => {
     render(<PasswordCheck {...props} />);
     await typeAndCheck("123456");
     expect(await screen.findByRole("alert")).toHaveTextContent(/API error 500/);
-    expect(screen.queryByText(/not in this corpus/i)).toBeNull();
+    expect(screen.queryByText(/no bot has tried it here/i)).toBeNull();
   });
 
   it("masks the field by default and can reveal it", () => {
@@ -167,11 +212,28 @@ describe("PasswordCheck", () => {
     expect(screen.getByText(/don't type a password you currently use/i)).toBeInTheDocument();
   });
 
-  it("will not submit an empty value", () => {
+  it("asks for a password instead of sending an empty one", () => {
     global.fetch = vi.fn();
     render(<PasswordCheck {...props} />);
-    expect(screen.getByRole("button", { name: /^check$/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /^check$/i }));
     expect(global.fetch).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/password to check/i)).toHaveFocus();
+  });
+
+  it("shows what would be sent while it is typed, before anything is", async () => {
+    global.fetch = vi.fn();
+    render(<PasswordCheck {...props} />);
+    fireEvent.change(screen.getByLabelText(/password to check/i), { target: { value: "123456" } });
+    expect(await screen.findByText(/^This is sent/)).toHaveTextContent("This is sent: 8d9. The other 61 characters stay here.");
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it("checks an example at a press", async () => {
+    global.fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ results: [] }) }));
+    render(<PasswordCheck {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "123456" }));
+    expect(await screen.findByText(/no bot has tried it here/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/password to check/i)).toHaveValue("123456");
   });
 });
 
