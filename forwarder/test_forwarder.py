@@ -15,10 +15,12 @@ stalled ingestion for twelve hours on 2026-09-06.
 
 Stdlib only, matching the forwarder itself.
 """
+import http.server
 import io
 import json
 import os
 import tempfile
+import threading
 import unittest
 import urllib.error
 from unittest import mock
@@ -586,3 +588,141 @@ class RotationTests(unittest.TestCase):
         with mock.patch.object(forwarder, "flush") as flush:
             forwarder.catch_up({"inode": 999999999, "offset": 10})
         flush.assert_not_called()
+
+
+class HeartbeatTests(unittest.TestCase):
+    """The heartbeat reports on delivery and must never touch it. Everything
+    here is about what happens when the heartbeat itself goes wrong."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.log = os.path.join(self.tmp.name, "cowrie.json")
+        self.state = os.path.join(self.tmp.name, "state.json")
+        for name, value in (("LOG_PATH", self.log), ("STATE_PATH", self.state),
+                            ("last_delivery", {"at": None})):
+            p = mock.patch.object(forwarder, name, value); p.start(); self.addCleanup(p.stop)
+
+    def write(self, path, size):
+        with open(path, "w") as f:
+            f.write("x" * size)
+        return os.stat(path).st_ino
+
+    def test_reads_this_machine(self):
+        # /proc and a filesystem are all it needs, so it runs for real here.
+        v = forwarder.vitals()
+        self.assertGreater(v["uptime_seconds"], 0)
+        self.assertTrue(0 < v["mem_used_percent"] < 100)
+        self.assertTrue(0 < v["disk_used_percent"] <= 100)
+        json.dumps(v)
+
+    def test_a_probe_that_fails_is_left_out_and_the_rest_still_go(self):
+        def broken():
+            raise FileNotFoundError("/sys/class/thermal/thermal_zone0/temp")
+        with mock.patch.dict(forwarder.PROBES, {"cpu_temp_c": broken, "load1": lambda: 0.5}):
+            v = forwarder.vitals()
+        self.assertNotIn("cpu_temp_c", v)
+        self.assertEqual(v["load1"], 0.5)
+
+    def test_backlog_is_the_log_past_the_saved_offset(self):
+        ino = self.write(self.log, 1000)
+        forwarder.save_state({"inode": ino, "offset": 400})
+        self.assertEqual(forwarder.undelivered_bytes(), 600)
+
+    def test_backlog_covers_every_file_rotated_during_an_outage(self):
+        # The delivered day before the outage must not count; the rest of the
+        # file the offset is in, the day after it and today must.
+        self.write(self.log + ".2026-10-21", 5000)
+        ino = self.write(self.log + ".2026-10-22", 1000)
+        self.write(self.log + ".2026-10-23", 300)
+        self.write(self.log, 70)
+        forwarder.save_state({"inode": ino, "offset": 900})
+        self.assertEqual(forwarder.undelivered_bytes(), 100 + 300 + 70)
+
+    def test_parked_batches_are_counted_by_line(self):
+        self.assertEqual(forwarder.parked_batches(), 0)
+        for _ in range(3):
+            forwarder.dead_letter("events", [{"command": "x" * 100_000}], 413)
+        self.assertEqual(forwarder.parked_batches(), 3)
+
+    def test_last_delivery_is_an_accepted_post_and_not_a_parked_one(self):
+        self.assertIsNone(forwarder.last_delivery_at())
+        with mock.patch.object(forwarder.urllib.request, "urlopen", side_effect=http_error(413)):
+            forwarder.post_batch("https://x/events", "events", [{"a": 1}])
+        self.assertIsNone(forwarder.last_delivery_at(), "dead-lettering is not delivery")
+        with mock.patch.object(forwarder.urllib.request, "urlopen", return_value=FakeResponse(200)):
+            forwarder.post_batch("https://x/events", "events", [{"a": 1}])
+        self.assertRegex(forwarder.last_delivery_at(), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+    def test_every_failure_is_swallowed_after_one_attempt(self):
+        # 404 is the forwarder reaching an API from before the endpoint.
+        for exc in (http_error(404), http_error(401), http_error(500), urllib.error.URLError("down"),
+                    TimeoutError("slow"), forwarder.http.client.BadStatusLine("?"), ValueError("odd")):
+            with self.subTest(exc=repr(exc)):
+                with mock.patch.object(forwarder.urllib.request, "urlopen", side_effect=exc) as urlopen:
+                    self.assertFalse(forwarder.send_heartbeat())
+                self.assertEqual(urlopen.call_count, 1)
+
+    def test_it_is_sent_like_every_other_post_with_a_short_timeout(self):
+        with mock.patch.object(forwarder.urllib.request, "urlopen",
+                               return_value=FakeResponse(200)) as urlopen:
+            self.assertTrue(forwarder.send_heartbeat())
+        req = urlopen.call_args.args[0]
+        self.assertTrue(req.full_url.endswith("/api/cowrie/heartbeat"))
+        self.assertEqual(req.get_header("Authorization"), f"Bearer {forwarder.TOKEN}")
+        # Without it Cloudflare answers 403, as it did on 2026-08-11.
+        self.assertEqual(req.get_header("User-agent"), "cowrie-forwarder/1.0")
+        self.assertLessEqual(urlopen.call_args.kwargs["timeout"], 5)
+
+    def test_it_keeps_beating_while_delivery_is_stuck_retrying(self):
+        # The case it exists for: the API answers, but every event batch gets a
+        # 500, as on 2026-09-06, so post_chunk never returns. A real server and
+        # real threads, because the point is that neither waits on the other.
+        beats, posts = [], []
+        three = threading.Event()
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                beating = self.path.endswith("/heartbeat")
+                (beats if beating else posts).append(json.loads(body))
+                if len(beats) >= 3 and posts:
+                    three.set()
+                self.send_response(200 if beating or three.is_set() else 500)
+                self.end_headers()
+
+            def log_message(self, *_a):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+
+        stop = threading.Event()
+        self.addCleanup(stop.set)
+
+        def nap(_secs):
+            if stop.wait(0.01):
+                raise SystemExit
+        with mock.patch.object(forwarder, "HEARTBEAT_URL", base + "/heartbeat"), \
+             mock.patch.object(forwarder.time, "sleep", nap), \
+             mock.patch.object(forwarder.sys, "stderr", io.StringIO()):
+            forwarder.start_heartbeat()
+            forwarder.post_batch(base + "/events", "events", [{"a": 1}])
+        self.assertGreaterEqual(len(beats), 3)
+        self.assertGreaterEqual(len(posts), 2, "the batch was retried until it was accepted")
+        self.assertIn("uptime_seconds", beats[0])
+
+    def test_no_thread_means_no_heartbeat_and_nothing_else(self):
+        no_threads = RuntimeError("can't start new thread")
+        with mock.patch.object(forwarder.threading, "Thread", side_effect=no_threads), \
+             mock.patch.object(forwarder.sys, "stderr", io.StringIO()):
+            forwarder.start_heartbeat()
+
+    def test_it_can_be_turned_off(self):
+        with mock.patch.object(forwarder, "HEARTBEAT_SECS", 0), \
+             mock.patch.object(forwarder.threading, "Thread") as thread:
+            forwarder.start_heartbeat()
+        thread.assert_not_called()

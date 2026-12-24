@@ -12,17 +12,21 @@ import CredentialsView from "./views/CredentialsView";
 import MalwareView from "./views/MalwareView";
 import OriginsView from "./views/OriginsView";
 import BotnetView from "./views/BotnetView";
+import HistoryView from "./views/HistoryView";
+import StatusView from "./views/StatusView";
 import AboutView from "./views/AboutView";
 import { useApi, buildUrl, useMediaQuery, RefreshTickContext } from "./hooks/useApi";
 import { cx } from "./lib/cx";
 import {
   ActivityIcon,
   BugIcon,
+  CalendarIcon,
   GlobeIcon,
   GridIcon,
   InfoIcon,
   KeyIcon,
   NetworkIcon,
+  ServerIcon,
   TerminalIcon,
 } from "./components/ui/icons";
 import { goTo, useUrlState } from "./hooks/useUrlState";
@@ -49,11 +53,13 @@ const GROUPS = ["dashboard", "project"];
 const TABS = [
   { id: "overview", label: "Overview", group: "dashboard", Icon: GridIcon, Component: OverviewView },
   { id: "activity", label: "Live activity", group: "dashboard", Icon: ActivityIcon, Component: ActivityView },
+  { id: "history", label: "History", group: "dashboard", Icon: CalendarIcon, Component: HistoryView },
   { id: "commands", label: "Commands", group: "dashboard", Icon: TerminalIcon, Component: CommandsView },
   { id: "credentials", label: "Credentials", group: "dashboard", Icon: KeyIcon, Component: CredentialsView },
   { id: "malware", label: "Malware", group: "dashboard", Icon: BugIcon, Component: MalwareView },
   { id: "origins", label: "Origins", group: "dashboard", Icon: GlobeIcon, Component: OriginsView },
   { id: "botnet", label: "Botnet", group: "dashboard", Icon: NetworkIcon, Component: BotnetView },
+  { id: "status", label: "System status", group: "project", Icon: ServerIcon, Component: StatusView },
   { id: "about", label: "About", group: "project", Icon: InfoIcon, Component: AboutView },
 ];
 // Links to views that were renamed keep working.
