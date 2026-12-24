@@ -32,7 +32,7 @@ import { techniqueInfo } from "./techniqueNames";
 
 // Leaving a page leaves its drawers and its filters behind as well.
 const CLEAN = Object.fromEntries(
-  ["ip", "session", "feed", "kind", "cmd", "tag", "cred", "file", "origins", "asn", "check", "days", "figure", "day"].map((k) => [k, null])
+  ["ip", "session", "feed", "kind", "cmd", "tag", "cred", "file", "origins", "asn", "country", "check", "days", "figure", "day"].map((k) => [k, null])
 );
 
 const LINKEDIN = "https://www.linkedin.com/in/oskari-kosonen-ba2589294/";
