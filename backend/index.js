@@ -32,6 +32,7 @@ const registerSummaryRoutes = require('./routes/summary');
 const registerBotnetRoutes = require('./routes/botnet');
 const registerInsightRoutes = require('./routes/insights');
 const registerHistoryRoutes = require('./routes/history');
+const registerStatusRoutes = require('./routes/status');
 
 // ============================================================================
 // Application Setup
@@ -83,6 +84,7 @@ registerSummaryRoutes(app);
 registerBotnetRoutes(app);
 registerInsightRoutes(app);
 registerHistoryRoutes(app);
+registerStatusRoutes(app);
 
 // ============================================================================
 // Graceful Shutdown

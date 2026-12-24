@@ -254,7 +254,7 @@ jobs:
           # CI connects as postgres, so a missing grant would only show up in
           # production, as a refresh that fails every ten minutes.
           assert "the API's role can write the new tables" "t" \
-            "$("${PSQL[@]}" -qtA -c "SELECT bool_and(has_table_privilege('cowrie_user', t, 'SELECT, INSERT')) AND has_table_privilege('cowrie_user', 'cowrie_daily', 'UPDATE') AND has_table_privilege('cowrie_user', 'cowrie_daily_stale', 'DELETE') FROM unnest(ARRAY['cowrie_daily','cowrie_daily_stale']) t")"
+            "$("${PSQL[@]}" -qtA -c "SELECT bool_and(has_table_privilege('cowrie_user', t, 'SELECT, INSERT')) AND has_table_privilege('cowrie_user', 'cowrie_daily', 'UPDATE') AND has_table_privilege('cowrie_user', 'cowrie_daily_stale', 'DELETE') AND has_table_privilege('cowrie_user', 'sensor_heartbeats', 'DELETE') FROM unnest(ARRAY['cowrie_daily','cowrie_daily_stale','sensor_heartbeats']) t")"
 
           echo "--- starting API ---"
           # The daily refresh runs every second here instead of every ten
@@ -288,7 +288,8 @@ jobs:
             "$PUB/origins/concentration" \
             "$PUB/clients" \
             "$PUB/tunnels" \
-            "$PUB/history" ; do
+            "$PUB/history" \
+            "$PUB/status" ; do
             assert "200 ${path#"$API/"}" "200" "$(status "$path")"
           done
 
@@ -923,6 +924,38 @@ jobs:
             "$("${PSQL[@]}" -qtA -c 'SELECT count(*) FROM cowrie_daily_stale')"
           assert "every count agrees with the events table" "0" \
             "$("${PSQL[@]}" -qtA -c "SELECT count(*) FROM cowrie_daily d WHERE d.day < (now() AT TIME ZONE 'UTC')::date AND d.events <> (SELECT count(*) FROM cowrie_events e WHERE (e.\"timestamp\" AT TIME ZONE 'UTC')::date = d.day)")"
+
+          echo "--- sensor heartbeat and status (migration 018) ---"
+          beat() {
+            status -X POST -H 'Content-Type: application/json' \
+              -H "Authorization: Bearer ${2-$INGEST_API_KEY}" -d "$1" "$API/api/cowrie/heartbeat"
+          }
+          # The API deploys before the forwarder that sends the first one.
+          assert "no heartbeat yet is its own state" "never" "$(jq_get "$PUB/status" '.sensor.state')"
+          assert "and not a fault" "false" "$(jq_get "$PUB/status" '.problems | any(startswith("heartbeat"))')"
+          assert "a heartbeat needs the token" "401" "$(beat '{}' nope)"
+          assert "a heartbeat must be an object" "400" "$(beat '[1]')"
+          "${PSQL[@]}" -q -c "INSERT INTO sensor_heartbeats (received_at) VALUES (now() - interval '91 days')"
+          assert "accepts a heartbeat" "200" \
+            "$(beat '{"uptime_seconds":86400,"cpu_temp_c":51.2,"load1":0.3,"cpu_count":4,"mem_used_percent":140,"backlog_bytes":512,"deadletter_batches":0,"hostname":"do-not-store"}')"
+          assert "and one from a machine where no probe worked" "200" "$(beat '{}')"
+          assert "heartbeats older than 90 days are pruned" "2" \
+            "$("${PSQL[@]}" -qtA -c 'SELECT count(*) FROM sensor_heartbeats')"
+          assert "readings are clamped on the way in" "100" \
+            "$("${PSQL[@]}" -qtA -c 'SELECT max(mem_used_percent) FROM sensor_heartbeats')"
+          assert "the status page sees it at once" "fresh|2" \
+            "$(jq_get "$PUB/status" '"\(.sensor.state)|\(.sensor.heartbeats24h)"')"
+          assert "with a slot for every half hour" "48|51.2" \
+            "$(jq_get "$PUB/status" '"\(.sensor.series | length)|\(.sensor.series[-1].cpuTempC)"')"
+          assert "events are arriving" "false" "$(jq_get "$PUB/status" '.delivery.stale')"
+          assert "status measures the delivery lag" "true" "$(jq_get "$PUB/status" '.delivery.lagSeconds >= 0')"
+          assert "status names the running commit" "true" \
+            "$(jq_get "$PUB/status" '.api.commit | test("^[0-9a-f]{7}$")')"
+          assert "status reports the database" "true" \
+            "$(jq_get "$PUB/status" '.database.up and .database.sizeBytes > 0 and .database.diskFreePercent >= 0')"
+          # Public, so nothing in it may say where or what the machines are.
+          assert "and nothing that locates or versions a machine" "0" \
+            "$(curl -fsS "$PUB/status" | grep -ciE 'host|do-not-store|/home|/var|postgres|nginx|([0-9]{1,3}\.){3}[0-9]{1,3}' || true)"
 
           exit $fail
 

@@ -7,6 +7,7 @@ const { createHash } = require('node:crypto');
 
 const { pool } = require('../db');
 const { lookupGeo } = require('../geo');
+const { leaderboardCache } = require('../cache');
 const { LIMITS, API_KEY } = require('../config');
 const { normalizeCommand } = require('../lib/normalize');
 const { classifyCommand } = require('../lib/record-class');
@@ -14,6 +15,7 @@ const { extractIocs } = require('../lib/iocs');
 const { extractPeers } = require('../lib/peers');
 const { scoreCommand } = require('../lib/honeypot-probe');
 const { staleDays } = require('../lib/daily');
+const { cleanHeartbeat } = require('../lib/heartbeat');
 
 module.exports = function registerIngestRoutes(app) {
   // ============================================================================
@@ -562,6 +564,48 @@ module.exports = function registerIngestRoutes(app) {
       res.status(500).json({ error: 'Database operation failed' });
     } finally {
       client.release();
+    }
+  });
+
+  // ============================================================================
+  // Protected Endpoints - Sensor Heartbeat
+  // ============================================================================
+
+  /**
+   * POST /api/cowrie/heartbeat
+   *
+   * The Raspberry Pi's own vital signs, every five minutes. Every reading is
+   * optional; lib/heartbeat.js drops or clamps what cannot be right.
+   * Requires Bearer token authentication.
+   *
+   * Response: { status: 'ok' }
+   */
+  app.post('/api/cowrie/heartbeat', async (req, res) => {
+    if (!isAuthenticated(req)) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const beat = cleanHeartbeat(req.body, Date.now());
+    if (!beat) {
+      return res.status(400).json({ error: 'Expected a JSON object' });
+    }
+
+    try {
+      // Pruned here because this is the only thing that makes the table grow.
+      // On the primary key, and normally one row, so it costs nothing.
+      await pool.query(`DELETE FROM sensor_heartbeats WHERE received_at < now() - interval '90 days'`);
+      const columns = Object.keys(beat);
+      await pool.query(
+        `INSERT INTO sensor_heartbeats (${columns.join(', ')})
+         VALUES (${columns.map((_, i) => `$${i + 1}`).join(', ')})
+         ON CONFLICT (received_at) DO NOTHING`,
+        Object.values(beat)
+      );
+      leaderboardCache.delete('status');
+      res.json({ status: 'ok' });
+    } catch (err) {
+      console.error('Error in /api/cowrie/heartbeat:', err);
+      res.status(500).json({ error: 'Database operation failed' });
     }
   });
 };
