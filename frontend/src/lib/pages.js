@@ -61,6 +61,7 @@ export function resolveView(raw) {
  */
 const PAGE_PARAMS = [
   "ip", "session", "feed", "kind", "cmd", "tag", "cred", "file", "origins", "asn", "check", "days", "figure", "day",
+  "verdict", "lifetime",
 ];
 
 /**

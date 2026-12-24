@@ -2,6 +2,8 @@ import { shortTechniqueName } from "../hooks/useCatalogue";
 import { formatSpanOfDays } from "./history";
 import { INCIDENTS, KNOWN_GAPS } from "./incidents";
 import { parseIp } from "./ip";
+import { pageParams } from "./pages";
+import { GITHUB, LINKEDIN } from "./site";
 import { techniqueInfo } from "./techniqueNames";
 
 /**
@@ -30,14 +32,6 @@ import { techniqueInfo } from "./techniqueNames";
  * place carries the words it might be looked for by.
  */
 
-// Leaving a page leaves its drawers and its filters behind as well.
-const CLEAN = Object.fromEntries(
-  ["ip", "session", "feed", "kind", "cmd", "tag", "cred", "file", "origins", "asn", "check", "days", "figure", "day"].map((k) => [k, null])
-);
-
-const LINKEDIN = "https://www.linkedin.com/in/oskari-kosonen-ba2589294/";
-const GITHUB = "https://github.com/OskariKosonen/hunajapannu";
-
 export const PLACES = [
   { id: "try", view: "try", label: "Try breaking in yourself", words: "try it simulated shell demo play game terminal sandbox hack login", main: true },
   { id: "password-check", view: "guess", anchor: "check", label: "Password check", words: "password checker test my own leaked pwned breached safe", main: true },
@@ -63,7 +57,7 @@ export const PLACES = [
 ];
 
 const AUTHOR = [
-  { id: "author", kind: "author", label: "Oskari Kosonen", detail: "Built and runs this site", words: "oskari kosonen author owner about who made cv hire me portfolio", anchor: null },
+  { id: "author", kind: "author", label: "Oskari Kosonen", detail: "Built and runs this site", words: "oskari kosonen author owner about who made cv hire me portfolio", anchor: null, main: true },
   { id: "linkedin", kind: "author", label: "LinkedIn", detail: "Contact Oskari Kosonen", words: "linkedin contact email mail message reach hire job oskari kosonen security report", href: LINKEDIN },
   { id: "github", kind: "author", label: "Source code on GitHub", detail: "OskariKosonen/hunajapannu", words: "github source code repository repo git open source oskari", href: GITHUB },
 ];
@@ -143,7 +137,7 @@ export function searchSite(query, { views, techniques }) {
   const q = text.toLowerCase();
 
   const idOf = (id) => (views.some((v) => v.id === id) ? id : (FORMERLY[id] ?? id));
-  const target = (id, extra) => ({ view: id === "overview" ? null : idOf(id), ...CLEAN, ...extra });
+  const target = (id, extra) => ({ ...pageParams("overview"), view: id === "overview" ? null : idOf(id), ...extra });
 
   const viewItems = (
     q ? matching(views, q, (v) => Math.min(best([rank(v.label, q)]), wordRank(v.label, `${v.question ?? ""} ${PAGE_WORDS[v.id] ?? ""}`, q))) : views
@@ -158,7 +152,7 @@ export function searchSite(query, { views, techniques }) {
 
   const labelRank = (p) => Math.min(best([rank(p.label, q)].map((r) => (r === 2 ? -1 : r))), wordRank(p.label, p.words, q));
   const places = [...PLACES, ...AUTHOR.map((a) => ({ view: "running", ...a }))];
-  const shown = q ? matching(places, q, labelRank) : PLACES.filter((p) => p.main);
+  const shown = q ? matching(places, q, labelRank) : places.filter((p) => p.main);
   const placeItems = shown.map((p) => ({
     id: `place-${p.id}`,
     kind: p.kind ?? "place",
@@ -226,8 +220,8 @@ export function searchSite(query, { views, techniques }) {
     : [];
 
   const group = (id, title, items) => ({ id, title, items });
-  const byTechnique = group("techniques", "Commands by technique", techniqueItems);
-  const search = group("search", "Search for", searchItems);
+  const byTechnique = group("techniques", "Commands by what they do", techniqueItems);
+  const search = group("search", "Search the data", searchItems);
   const pages = group("views", "Go to", viewItems);
   const onPages = group("places", "On this site", placeItems);
   const incidents = group("incidents", "Incidents", incidentItems);
