@@ -17,6 +17,7 @@ import { cx } from "../../lib/cx";
  * @param {Array<object>} files      /files rows, all of them (limit=1000).
  * @param {string} [active]          A verdict id from lib/fileKind.js, drawn in honey.
  * @param {string} [selected]        One file's sha256, likewise.
+ * @param {Set<string>} [lit]        The files a search or a filter left, by sha256. Wins over both.
  * @param {function} [onSelect]      (row) => void, on a click.
  * @param {React.ReactNode} children What the line underneath says at rest.
  */
@@ -55,7 +56,7 @@ function monthsBetween(first, last) {
   return months;
 }
 
-const FileSquares = ({ files, active, selected, onSelect, children }) => {
+const FileSquares = ({ files, active, selected, lit, onSelect, children }) => {
   const [hovered, setHovered] = useState(null);
   const months = useMemo(() => {
     const dated = files.filter((f) => /^\d{4}-\d{2}$/.test(monthOf(f)));
@@ -85,7 +86,7 @@ const FileSquares = ({ files, active, selected, onSelect, children }) => {
             ? `${formatNumber(files.length)} files by the month they were caught. The most, ${busiest.rows.length}, in ${monthName(busiest.month, { month: "long", year: "numeric" })}.`
             : "Files by the month they were caught."
         }
-        className="grid min-h-[25rem] content-end gap-y-2 md:grid-cols-[repeat(var(--months),minmax(0,1fr))] md:items-end md:gap-x-2.5"
+        className="grid min-h-[25rem] content-end gap-y-2 lg:grid-cols-[repeat(var(--months),minmax(0,1fr))] lg:items-end lg:gap-x-2.5"
         style={{ "--months": months.length || 1 }}
         onPointerOver={(e) => setHovered(shaAt(e))}
         onPointerLeave={() => setHovered(null)}
@@ -95,27 +96,30 @@ const FileSquares = ({ files, active, selected, onSelect, children }) => {
         }}
       >
         {months.map(({ month, rows }, i) => (
-          <div key={month} className="grid grid-cols-[62px_minmax(0,1fr)] md:block">
-            <div className="order-2 flex flex-wrap content-start gap-[3px] md:flex-wrap-reverse">
+          <div key={month} className="grid grid-cols-[62px_minmax(0,1fr)] lg:block">
+            <div className="order-2 flex flex-wrap content-start gap-[3px] lg:flex-wrap-reverse">
               {rows.map(({ row, verdict }) => {
-                const lit = row.sha256 === selected || (!selected && verdict === active);
+                const honey = lit ? lit.has(row.sha256) : row.sha256 === selected || (!selected && verdict === active);
                 return (
                   <i
                     key={row.sha256}
                     data-sha={row.sha256}
                     className={cx(
-                      "block h-[11px] w-[11px] shrink-0 transition-colors duration-100 md:h-[13px] md:w-[13px]",
+                      "block h-[11px] w-[11px] shrink-0 transition-colors duration-100",
+                      // Five to a row however narrow the month, or one busy
+                      // month grows into a tower.
+                      "lg:aspect-square lg:h-auto lg:w-[calc((100%_-_12.1px)/5)] lg:max-w-4",
                       onSelect && "cursor-pointer",
-                      lit || hovered === row.sha256 ? "bg-honey" : LOOK[verdict]
+                      honey || hovered === row.sha256 ? "bg-honey" : LOOK[verdict]
                     )}
                   />
                 );
               })}
             </div>
-            <div className="order-1 text-2xs leading-[13px] text-fg-muted md:mt-3 md:border-t md:border-line md:pt-2 md:leading-[19px] md:text-fg-subtle">
+            <div className="order-1 whitespace-nowrap text-2xs leading-[13px] text-fg-muted lg:mt-3 lg:border-t lg:border-line lg:pt-2 lg:leading-[19px] lg:text-fg-subtle">
               {monthName(month)}
               {(i === 0 || month.endsWith("-01")) && ` ${month.slice(0, 4)}`}
-              <span className="hidden tabular-nums text-fg-muted md:block">{rows.length}</span>
+              <span className="hidden tabular-nums text-fg-muted lg:block">{rows.length}</span>
             </div>
           </div>
         ))}
