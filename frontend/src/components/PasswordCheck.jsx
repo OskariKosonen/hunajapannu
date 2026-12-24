@@ -3,6 +3,7 @@ import Panel from "./ui/Panel";
 import Button from "./ui/Button";
 import { ErrorNotice } from "./ui/states";
 import { formatNumber } from "../lib/format";
+import { PREFIX_LENGTH, lookupPassword } from "../lib/passwords";
 
 /**
  * "Have the bots tried your password?"
@@ -22,20 +23,10 @@ import { formatNumber } from "../lib/format";
  * 3 chars gives 4,096 buckets, measured at ~33 candidates per lookup against
  * production.
  *
- * The caveat below the field is deliberate and stays.
+ * The number of candidates is reported after the check from the actual
+ * response rather than hardcoded, so the claim stays checkable as the corpus
+ * grows. The caveat below the field is deliberate and stays.
  */
-
-const PREFIX_LENGTH = 3;
-// Deliberately not a hardcoded count: the corpus grows, and the exact number
-// of candidates for this lookup is reported after the check from the actual
-// response, so the claim stays checkable without drifting out of date.
-
-/** Hex SHA-256 via WebCrypto. Requires a secure context (https or localhost). */
-async function sha256Hex(text) {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 const PasswordCheck = ({ endpoint, uniqueCredCount, className = "" }) => {
   const inputId = useId();
@@ -49,33 +40,10 @@ const PasswordCheck = ({ endpoint, uniqueCredCount, className = "" }) => {
       const password = value;
       if (!password) return;
 
-      if (typeof crypto === "undefined" || !crypto.subtle) {
-        setState({
-          status: "error",
-          message: "This browser will not hash locally, so the check is disabled.",
-        });
-        return;
-      }
-
       setState({ status: "checking" });
       try {
-        const hash = await sha256Hex(password);
-        const prefix = hash.slice(0, PREFIX_LENGTH);
-        const suffix = hash.slice(PREFIX_LENGTH);
-
-        const res = await fetch(`${endpoint}/${prefix}`);
-        if (!res.ok) throw new Error(`API error ${res.status}`);
-        const body = await res.json();
-
-        const hit = (body.results || []).find(
-          (r) => String(r.suffix).toLowerCase() === suffix
-        );
-        setState({
-          status: "done",
-          prefix,
-          candidates: (body.results || []).length,
-          hit: hit || null,
-        });
+        const { prefix, candidates, hit } = await lookupPassword(endpoint, password);
+        setState({ status: "done", prefix, candidates, hit });
       } catch (err) {
         setState({ status: "error", message: err.message || "Lookup failed" });
       }
