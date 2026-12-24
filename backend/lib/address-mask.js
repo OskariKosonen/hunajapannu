@@ -13,7 +13,7 @@
 const net = require('node:net');
 
 // No comma and no quote: this runs over finished JSON, where those two are
-// structure and [84,249] would be a list of figures.
+// structure and [203,0] would be a list of figures.
 const SEPARATOR = String.raw`(?:[._\-:/ ]|\[\.\]|\(\.\)|%2[Ee]|\\\\\.)`;
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -23,7 +23,7 @@ function patternsFor(address) {
   const octets = address.split('.');
   const hex = octets.map((o) => Number(o).toString(16).padStart(2, '0'));
   // Neighbouring digits would make it a different address. Letters may touch
-  // it, as in "host84.249.…".
+  // it, as in "host203.0.…".
   const joined = (parts) => `(?<!\\d)${parts.join(SEPARATOR)}(?!\\d)`;
   return [
     joined(octets),
