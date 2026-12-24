@@ -8,9 +8,30 @@ import { lazy } from "react";
  */
 const loaders = [];
 
+const RELOADED_KEY = "hunajapannu:reloaded-at";
+
+/**
+ * A page that will not load is usually one that no longer exists: file names
+ * change with every deploy, and a tab opened before it asks for the old ones.
+ * The address already names the page that was asked for, so loading the site
+ * again opens it. Once a minute at most, or a file that is really missing
+ * would reload the page forever.
+ */
+export function reloadOnce(error, { now = Date.now(), reload = () => window.location.reload() } = {}) {
+  if (navigator.onLine === false) throw error;
+  try {
+    if (now - Number(window.sessionStorage.getItem(RELOADED_KEY)) < 60_000) throw error;
+    window.sessionStorage.setItem(RELOADED_KEY, String(now));
+  } catch {
+    throw error;
+  }
+  reload();
+  return new Promise(() => {}); // Nothing more to show here.
+}
+
 export function lazyView(load) {
   loaders.push(load);
-  return lazy(load);
+  return lazy(() => load().catch(reloadOnce));
 }
 
 /** Fetches the rest once the page has settled, so opening a view is instant. */

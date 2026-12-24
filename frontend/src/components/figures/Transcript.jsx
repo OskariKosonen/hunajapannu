@@ -50,7 +50,7 @@ const Techniques = ({ tags }) => (
   <span className="mt-0.5 flex flex-wrap gap-x-5 text-2xs text-fg-subtle">
     {tags.map((id) => (
       <span key={id}>
-        <PageLink to="inside" params={{ tag: id }} hash="techniques">
+        <PageLink to="inside" params={{ tag: id }} hash="techniques" className="inline-flex min-h-6 items-center">
           {techniqueInfo(id).name}
         </PageLink>{" "}
         {id}

@@ -57,7 +57,7 @@ const TryLogin = ({ passwordEndpoint, credsApi, rows = 5, onLogin }) => {
   };
 
   return (
-    <div className="mt-7 grid gap-x-[clamp(48px,7vw,112px)] gap-y-8 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+    <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-x-[clamp(48px,7vw,112px)] gap-y-8 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
       <div>
         <form
           className="flex flex-wrap items-end gap-x-5 gap-y-5"

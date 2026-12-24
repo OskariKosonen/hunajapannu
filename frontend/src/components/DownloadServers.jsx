@@ -248,14 +248,14 @@ const DownloadServers = ({ api, lifetimeFilter }) => {
           <>
             {heading.detail}
             {clouds > 1 &&
-              ` ${formatNumber(clouds)} are in the networks of large cloud companies, which lists of bad addresses rarely cover.`}
+              ` ${formatNumber(clouds)} are in the networks of large cloud companies.`}
           </>
         )
       }
     >
       {names.length > 0 && (
         <div className="mt-6">
-          <p className="text-fg-muted">Some servers hand out files with the same names, which suggests the same people behind them:</p>
+          <p className="text-fg-muted">Several servers hand out files with the same name:</p>
           <ul className="mt-2 flex flex-wrap gap-x-7">
             {names.map((s) => (
               <li key={s.name} className="text-fg-muted">

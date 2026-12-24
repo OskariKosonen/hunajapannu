@@ -496,21 +496,25 @@ const ByVisit = ({ session }) => {
 
   const gone = api.status === 404 || api.status === 400 || (api.raw && !ip);
   return (
-    <PageHeading
-      above={<BackLink className="mb-3" />}
-      question="Who was this?"
-      answer={gone ? "No visit is stored under this link." : api.error ? "This visit could not be loaded." : "Looking up the visit."}
-    >
-      {gone ? (
-        <p className="mt-5 max-w-[40em] text-lede text-fg-muted">
-          The link may have been cut short. <PageLink to="overview" hash="now">See who is here now</PageLink>
-        </p>
-      ) : api.error ? (
-        <ErrorNotice onRetry={api.refetch} className="mt-5">{api.error}</ErrorNotice>
-      ) : (
-        <Skeleton rows={12} className="mt-24" />
-      )}
-    </PageHeading>
+    // As tall as the window whatever the answer, so that the footer stays put
+    // when a list of twelve lines turns out to be one sentence.
+    <div className="min-h-screen">
+      <PageHeading
+        above={<BackLink className="mb-3" />}
+        question="Who was this?"
+        answer={gone ? "No visit is stored under this link." : api.error ? "This visit could not be loaded." : "Looking up the visit."}
+      >
+        {gone ? (
+          <p className="mt-5 max-w-[40em] text-lede text-fg-muted">
+            The link may have been cut short. <PageLink to="overview" hash="now">See who is here now</PageLink>
+          </p>
+        ) : api.error ? (
+          <ErrorNotice onRetry={api.refetch} className="mt-5">{api.error}</ErrorNotice>
+        ) : (
+          <Skeleton rows={12} className="mt-24" />
+        )}
+      </PageHeading>
+    </div>
   );
 };
 

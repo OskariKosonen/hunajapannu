@@ -8,7 +8,7 @@
  */
 
 export const VERDICTS = [
-  { id: "malicious", label: "known malware" },
+  { id: "malicious", label: "flagged as malware" },
   { id: "suspicious", label: "called suspicious" },
   { id: "clean", label: "flagged by no engine" },
   { id: "pending", label: "not checked yet" },

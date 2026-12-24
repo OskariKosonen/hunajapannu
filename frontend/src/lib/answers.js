@@ -316,7 +316,7 @@ export function oldFilesHeading(files) {
   if (!rows || rows.length < Number(files.total)) return missing("old-files", say`How long VirusTotal had known the files.`);
   const flagged = rows.filter((f) => fileVerdict(f) === "malicious");
   const dated = flagged.filter((f) => f.vt_first_submission_date && f.first_seen);
-  if (!dated.length) return changed("old-files", say`None of the files is known malware with a date.`);
+  if (!dated.length) return changed("old-files", say`None of the files flagged as malware has a date.`);
   const old = dated.filter((f) => Date.parse(f.first_seen) - Date.parse(f.vt_first_submission_date) > YEAR).length;
   const whole = dated.length === flagged.length ? `the ${n(flagged.length)} flagged files` : `the ${n(dated.length)} flagged files with a date`;
   if (!old) return changed("old-files", say`None of ${whole} had been on VirusTotal for over a year.`);

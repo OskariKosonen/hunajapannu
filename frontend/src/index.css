@@ -71,6 +71,9 @@
     @apply bg-canvas text-fg font-sans text-base antialiased;
     font-optical-sizing: auto;
     font-feature-settings: "cv11", "ss01";
+    /* Attackers choose much of the text here. A password of 4,000 letters
+       breaks where it must, and does not make the page as wide as itself. */
+    overflow-wrap: break-word;
   }
 
   h1,
@@ -160,6 +163,8 @@
     font-family: theme("fontFamily.mono");
     font-size: 0.93em;
     font-feature-settings: "liga" 0, "calt" 0;
+    /* A character that turns the writing direction around stays in here. */
+    unicode-bidi: isolate;
   }
 }
 
