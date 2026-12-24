@@ -5,4 +5,31 @@
     <changefreq>hourly</changefreq>
     <priority>1.0</priority>
   </url>
+  <url>
+    <loc>https://hunajapannu.fi/?view=history</loc>
+  </url>
+  <url>
+    <loc>https://hunajapannu.fi/?view=commands</loc>
+  </url>
+  <url>
+    <loc>https://hunajapannu.fi/?view=credentials</loc>
+  </url>
+  <url>
+    <loc>https://hunajapannu.fi/?view=malware</loc>
+  </url>
+  <url>
+    <loc>https://hunajapannu.fi/?view=origins</loc>
+  </url>
+  <url>
+    <loc>https://hunajapannu.fi/?view=botnet</loc>
+  </url>
+  <url>
+    <loc>https://hunajapannu.fi/?view=try</loc>
+  </url>
+  <url>
+    <loc>https://hunajapannu.fi/?view=status</loc>
+  </url>
+  <url>
+    <loc>https://hunajapannu.fi/?view=about</loc>
+  </url>
 </urlset>

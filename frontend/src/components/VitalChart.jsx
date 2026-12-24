@@ -64,7 +64,8 @@ const VitalChart = ({ label, series, field, span, format }) => {
               {formatClock(series[at].at)} <span className="ml-1 text-fg">{format(values[at])}</span>
             </>
           ) : low === high ? (
-            `${format(low)} all day`
+            // Only once there is most of a day to say it about.
+            `${format(low)}${values.filter((v) => v != null).length >= values.length * 0.9 ? " all day" : ""}`
           ) : (
             `${format(low)} to ${format(high)}`
           )}

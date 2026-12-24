@@ -40,6 +40,7 @@ const SHIPPING = [
   "If the health check fails after a deploy, the code is rolled back automatically.",
   "Migrations are checksummed and applied once. Editing one that has already run fails the deploy.",
   "`/health` reports the age of the newest event and the clock skew between the Pi and the server. A scheduled workflow polls it, because the likely failure is everything running but no data arriving.",
+  "The Pi reports its temperature, load, memory, disk and undelivered events every five minutes, from a thread that keeps running while delivery is stuck. The System status page shows it.",
   "The database is copied to the Raspberry Pi every night. A copy replaces the oldest one only after its checksum matches.",
   "The nginx, PostgreSQL and backup configuration is versioned in the repository with everything else.",
 ];
@@ -91,9 +92,9 @@ const INCIDENTS = [
   {
     date: "2026-08-11",
     title: "Ingestion silently stopped for four days",
-    lost: "Every service looked healthy",
-    text: "Cloudflare had started returning 403 to the default Python-urllib User-Agent, so every batch was refused before it reached the API.",
-    change: "Fixed the header, then added a health check on the age of the newest event and a watchdog that polls it.",
+    lost: "Three missing days restored in December",
+    text: "Every service looked healthy, but Cloudflare had started returning 403 to the default Python-urllib User-Agent, so every batch was refused before it reached the API.",
+    change: "Fixed the header, then added a health check on the age of the newest event and a watchdog that polls it. The forwarder also follows rotated logs now, which it did not then.",
     commit: "8a4cbdc",
   },
 ];

@@ -5,7 +5,7 @@ that is the production VPS.
 
 | Workflow | Trigger | Runner | Does |
 |---|---|---|---|
-| [`ci.yml`](ci.yml) | push to a non-`main` branch, `workflow_call` | hosted | Lint, build, then boot the API against a real PostgreSQL 16 and assert 131 things about the responses |
+| [`ci.yml`](ci.yml) | push to a non-`main` branch, `workflow_call` | hosted | Lint, build, then boot the API against a real PostgreSQL 16 and assert 272 things about the responses |
 | [`deploy.yml`](deploy.yml) | push to `main` | self-hosted | Calls CI, then migrations → pm2 restart → health check → frontend rsync → Pi forwarder update |
 | [`ingest-watchdog.yml`](ingest-watchdog.yml) | schedule | hosted | Polls `/api/health` and fails if data has stopped arriving, the database is down, the disk is low or the clocks have drifted; reminds daily while an incident stays open |
 | [`vt-enrich.yml`](vt-enrich.yml) | schedule | self-hosted | Looks up captured malware hashes on VirusTotal, 4/min, bounded batch |

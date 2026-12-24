@@ -19,6 +19,8 @@ export const INCIDENTS = [
     text: "Cloudflare began answering 403 to the forwarder's default User-Agent. Every service looked healthy, so nobody noticed. The age of the newest event has been monitored since.",
     ifMissing:
       "Cowrie had rotated its log several times by the time deliveries resumed, and the forwarder did not follow rotated files yet. It does now.",
+    ifComplete:
+      "The forwarder did not follow rotated logs yet, so three days were skipped. It does now, and they were restored in December from the logs on the Raspberry Pi.",
   },
   {
     id: "long-command",
