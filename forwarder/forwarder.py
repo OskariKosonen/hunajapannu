@@ -9,6 +9,7 @@ import http.client
 import json
 import os
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -27,6 +28,9 @@ FLUSH_SECS = float(os.environ.get("FWD_FLUSH_SECS", "5"))
 DECOY_PORT = int(os.environ.get("FWD_DECOY_PORT", "22"))
 EVENTS_URL = f"{BASE_URL}/api/cowrie/events"
 FILES_URL  = f"{BASE_URL}/api/cowrie/files"
+HEARTBEAT_URL = f"{BASE_URL}/api/cowrie/heartbeat"
+# How often to report this machine's own state; 0 turns it off.
+HEARTBEAT_SECS = float(os.environ.get("FWD_HEARTBEAT_SECS", "300"))
 # Cloudflare's Browser Integrity Check 403s the default "Python-urllib/x.y"
 # signature with error 1010 — that silently cut ingestion off on 2026-08-11.
 # Any other UA passes; identify ourselves honestly.
@@ -144,6 +148,11 @@ def split_by_size(rows, limit=None):
     if cur: chunks.append(cur)
     return chunks
 
+# When the API last accepted something, for the heartbeat. Set in post_chunk
+# rather than read off the state file, whose offset also moves when a batch is
+# dead-lettered: that is the case where "last delivery" has to stand still.
+last_delivery = {"at": None}
+
 def post_batch(url, key, rows):
     for chunk in split_by_size(rows):
         post_chunk(url, key, chunk)
@@ -156,7 +165,8 @@ def post_chunk(url, key, rows):
         req.add_header("User-Agent", USER_AGENT)
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:
-                if resp.status == 200: return
+                if resp.status == 200:
+                    last_delivery["at"] = time.time(); return
                 sys.stderr.write(f"POST {url} -> {resp.status}\n")
         except urllib.error.HTTPError as e:
             sys.stderr.write(f"POST {url} -> {e.code}: {e.read()[:200]!r}\n")
@@ -266,6 +276,93 @@ def catch_up(state):
     for p in rotated_logs():
         if p > old: drain_rotated(p, 0)
 
+def undelivered_bytes():
+    """Bytes of log past the saved offset: what would arrive late if delivery
+    stopped now. During an outage that includes every file rotated since."""
+    state = load_state(); st = os.stat(LOG_PATH)
+    if state["inode"] == st.st_ino: return max(st.st_size - state["offset"], 0)
+    old = find_rotated(state["inode"])
+    if old is None: return st.st_size
+    newer = [p for p in rotated_logs() if p > old]
+    return max(os.path.getsize(old) - state["offset"], 0) + sum(map(os.path.getsize, newer)) + st.st_size
+
+def parked_batches():
+    """Lines in the dead-letter file, counted a block at a time: one parked
+    batch can be megabytes on a single line."""
+    path = os.path.join(os.path.dirname(STATE_PATH), "deadletter.jsonl")
+    if not os.path.exists(path): return 0
+    with open(path, "rb") as f:
+        return sum(block.count(b"\n") for block in iter(lambda: f.read(1 << 16), b""))
+
+def uptime():
+    with open("/proc/uptime") as f: return float(f.read().split()[0])
+
+def cpu_temp():
+    with open("/sys/class/thermal/thermal_zone0/temp") as f: return int(f.read()) / 1000
+
+def mem_used():
+    with open("/proc/meminfo") as f:
+        kb = {k: int(v.split()[0]) for k, v in (line.split(":", 1) for line in f)}
+    return round(100 * (1 - kb["MemAvailable"] / kb["MemTotal"]), 1)
+
+def disk_used():
+    # df's sum: blocks reserved for root count as neither used nor available.
+    fs = os.statvfs(os.path.dirname(LOG_PATH) or "."); used = fs.f_blocks - fs.f_bfree
+    return round(100 * used / (used + fs.f_bavail), 1)
+
+def last_delivery_at():
+    at = last_delivery["at"]
+    return at and datetime.datetime.fromtimestamp(at, datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+PROBES = {
+    "uptime_seconds": uptime,
+    "cpu_temp_c": cpu_temp,
+    "load1": lambda: round(os.getloadavg()[0], 2),
+    "cpu_count": os.cpu_count,
+    "mem_used_percent": mem_used,
+    "disk_used_percent": disk_used,
+    "backlog_bytes": undelivered_bytes,
+    "deadletter_batches": parked_batches,
+    "last_delivery_at": last_delivery_at,
+}
+
+def vitals():
+    """Every probe that works on this machine. One that does not is left out:
+    another board may have no thermal zone, and that is no reason to go quiet
+    about the rest."""
+    out = {}
+    for name, probe in PROBES.items():
+        try: out[name] = probe()
+        except Exception: continue
+    return out
+
+def send_heartbeat():
+    """One attempt, no retry, no log line. A heartbeat that fails is reported
+    by its absence, and the API may be an older one that answers 404."""
+    try:
+        req = urllib.request.Request(HEARTBEAT_URL, data=json.dumps(vitals()).encode(), method="POST")
+        req.add_header("Authorization", f"Bearer {TOKEN}"); req.add_header("Content-Type", "application/json")
+        req.add_header("User-Agent", USER_AGENT)
+        with urllib.request.urlopen(req, timeout=5): return True
+    except Exception:
+        return False
+
+def heartbeat_loop():
+    while True:
+        send_heartbeat(); time.sleep(HEARTBEAT_SECS)
+
+def start_heartbeat():
+    """Report from a thread of its own.
+
+    The main loop is the wrong place: post_chunk retries for as long as an
+    outage lasts, so a heartbeat sent from there would stop exactly when the
+    backlog it reports starts to grow, and a slow one would hold up events. The
+    thread only reads what delivery writes, and being a daemon it never keeps a
+    stopping service alive."""
+    if HEARTBEAT_SECS <= 0: return
+    try: threading.Thread(target=heartbeat_loop, name="heartbeat", daemon=True).start()
+    except RuntimeError as e: sys.stderr.write(f"heartbeat did not start, continuing without it: {e}\n")
+
 def run():
     drain_deadletter()
     state = load_state(); events, files = [], []; last_flush = time.time()
@@ -298,4 +395,5 @@ def run():
         time.sleep(1)
 
 if __name__ == "__main__":
+    start_heartbeat()
     run()
