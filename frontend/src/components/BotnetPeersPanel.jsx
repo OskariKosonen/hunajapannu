@@ -2,6 +2,7 @@ import { memo } from "react";
 import Panel from "./ui/Panel";
 import DataTable from "./ui/DataTable";
 import ListFooter from "./ui/ListFooter";
+import IpLink from "./ui/IpLink";
 import { useShowMore } from "../hooks/useShowMore";
 import { countryFlag, formatDate, formatNumber } from "../lib/format";
 
@@ -30,7 +31,7 @@ const COLUMNS = [
     render: (r) => (
       <span className="inline-flex items-center gap-2">
         <span aria-hidden="true">{countryFlag(r.country_iso)}</span>
-        <span className="font-mono text-[0.8125rem] text-info">{r.peer_ip}</span>
+        <IpLink ip={r.peer_ip} className="text-[0.8125rem]" />
       </span>
     ),
   },

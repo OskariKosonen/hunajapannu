@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 process.env.INGEST_API_KEY = process.env.INGEST_API_KEY || 'test';
 process.env.PGPASSWORD = process.env.PGPASSWORD || 'test';
 
-const { cached, leaderboardCache, inFlight } = require('../cache');
+const { cached, createCache, leaderboardCache, inFlight } = require('../cache');
 
 // Every test drives the cache the way the routes do, through cached(), rather
 // than poking values in directly.
@@ -191,5 +191,28 @@ describe('an expired entry', () => {
     await cached('s4', async () => 'old', brief);
     await sleep(50);
     assert.equal(await cached('s4', async () => 'new', brief), 'new');
+  });
+});
+
+describe('createCache', () => {
+  test('keeps its entries away from the shared cache', async () => {
+    // The point of a second instance: thousands of address lookups must not
+    // push the slow shared findings out.
+    leaderboardCache.clear();
+    await put('shared', 'kept');
+    const own = createCache({ max: 10, ttl: 1000 });
+    for (let i = 0; i < 1000; i++) await own.cached(`ip-${i}`, async () => i);
+    assert.equal(own.store.size, 10);
+    assert.equal(leaderboardCache.get('shared'), 'kept');
+  });
+
+  test('can keep some answers for less time than others', async () => {
+    const own = createCache({ max: 10, ttl: 10_000 });
+    const ttl = (v) => (v === 'missing' ? 20 : 10_000);
+    await own.cached('a', async () => 'missing', { ttl });
+    await own.cached('b', async () => 'profile', { ttl });
+    await sleep(60);
+    assert.equal(own.store.get('a'), undefined);
+    assert.equal(own.store.get('b'), 'profile');
   });
 });

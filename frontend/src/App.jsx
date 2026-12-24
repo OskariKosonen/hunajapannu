@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AppHeader from "./components/AppHeader";
 import Sidebar from "./components/Sidebar";
 import SessionDrawer from "./components/SessionDrawer";
+import AttackerDrawer from "./components/AttackerDrawer";
+import CommandPalette from "./components/CommandPalette";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import OverviewView from "./views/OverviewView";
 import ActivityView from "./views/ActivityView";
@@ -23,7 +25,9 @@ import {
   NetworkIcon,
   TerminalIcon,
 } from "./components/ui/icons";
-import { useUrlState } from "./hooks/useUrlState";
+import { goTo, useUrlState } from "./hooks/useUrlState";
+import { OpenIpContext } from "./hooks/useIpLink";
+import { usePaletteKeys } from "./hooks/usePaletteKeys";
 import { RefreshContext, useRefresh, useRefreshClock } from "./hooks/useRefresh";
 import { CatalogueContext } from "./hooks/useCatalogue";
 import { TitleContext } from "./hooks/useTitle";
@@ -70,12 +74,17 @@ const readCollapsed = () => {
 // overview is the site's name; a view is its name, plus its search or filter
 // in short form, so filtered views can still be told apart in history.
 const SITE = "Hunajapannu.fi";
-const titleFor = (tab, detail, session) => {
+const titleFor = (tab, detail, session, ip) => {
   if (session) return session.src_ip ? `Session ${session.src_ip}` : "Session";
+  if (ip) return ip.slice(0, 40);
   if (detail) return detail;
   if (tab.id === "overview") return SITE;
   return tab.label;
 };
+
+// An address anywhere on the page opens its profile, in place of the session
+// it was in, if any.
+const openIp = (ip) => goTo({ ip, session: null });
 
 function Shell() {
   const { lastUpdated, refresh } = useRefresh();
@@ -99,7 +108,12 @@ function Shell() {
   // a filtered command list, a specific attacker session — can be linked.
   // Views push history entries so Back moves between them.
   const [rawView, setView] = useUrlState("view", "overview", { push: true });
-  const [openSessionId, setOpenSessionId] = useUrlState("session");
+  const [openSessionId, setOpenSessionId] = useUrlState("session", "", { push: true });
+  // An attacker's profile. One drawer shows at a time: a session opened from a
+  // profile takes its place, and closing the session returns to the profile.
+  const [openIpText, setOpenIpText] = useUrlState("ip", "", { push: true });
+  const closeIp = useCallback(() => setOpenIpText(""), [setOpenIpText]);
+  const { paletteOpen, openPalette, closePalette } = usePaletteKeys();
   const active = TABS.find((t) => t.id === (ALIASES[rawView] || rawView)) || TABS[0];
 
   const navigate = useCallback(
@@ -134,18 +148,14 @@ function Shell() {
   const openSession = useCallback((id) => setOpenSessionId(id || ""), [setOpenSessionId]);
   const closeSession = useCallback(() => setOpenSessionId(""), [setOpenSessionId]);
 
-  useEffect(() => {
-    if (!openSessionId) return;
-    const onKey = (e) => {
-      if (e.key === "Escape") closeSession();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [openSessionId, closeSession]);
+  const jump = useCallback((params) => {
+    goTo(params);
+    if ("view" in params && window.scrollY > 0) window.scrollTo({ top: 0 });
+  }, []);
 
   const [titleDetail, setTitleDetail] = useState("");
   const sessionForTitle = openSessionId ? sessionApi.raw?.session || {} : null;
-  const pageTitle = titleFor(active, titleDetail, sessionForTitle);
+  const pageTitle = titleFor(active, titleDetail, sessionForTitle, openIpText);
   useEffect(() => {
     document.title = pageTitle;
   }, [pageTitle]);
@@ -190,6 +200,7 @@ function Shell() {
               apiDown={apiDown}
               lastUpdated={lastUpdated}
               onRefresh={refresh}
+              onSearch={openPalette}
             />
 
             <main
@@ -240,12 +251,24 @@ function Shell() {
             {openSessionId && (
               <SessionDrawer
                 data={sessionApi.raw}
-                loading={sessionApi.loading}
+                // Not on the two-minute refresh, which would swap a timeline
+                // someone is reading for a skeleton.
+                loading={sessionApi.loading && sessionApi.raw?.session?.session_id !== openSessionId}
                 error={sessionApi.error}
                 onClose={closeSession}
                 mitreById={catalogue.byId}
               />
             )}
+            {openIpText && !openSessionId && (
+              <AttackerDrawer
+                key={openIpText}
+                text={openIpText}
+                mitreById={catalogue.byId}
+                onOpenSession={openSession}
+                onClose={closeIp}
+              />
+            )}
+            {paletteOpen && <CommandPalette views={TABS} onGo={jump} onClose={closePalette} />}
           </div>
         </ApiStatusContext.Provider>
       </TitleContext.Provider>
@@ -259,7 +282,9 @@ function App() {
   return (
     <RefreshContext.Provider value={clock}>
       <RefreshTickContext.Provider value={clock.tick}>
-        <Shell />
+        <OpenIpContext.Provider value={openIp}>
+          <Shell />
+        </OpenIpContext.Provider>
       </RefreshTickContext.Provider>
     </RefreshContext.Provider>
   );

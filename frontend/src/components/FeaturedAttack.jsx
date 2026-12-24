@@ -1,5 +1,6 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import Button from "./ui/Button";
+import IpLink from "./ui/IpLink";
 import TechniqueBadge from "./TechniqueBadge";
 import { Skeleton } from "./ui/states";
 import { ChevronDownIcon, ChevronRightIcon, PauseIcon, PlayIcon, ReplayIcon, SkipIcon, TimelineIcon } from "./ui/icons";
@@ -277,7 +278,7 @@ const FeaturedAttack = ({ data, loading, error, mitreById, onOpenFull, className
           <h2 className="text-base font-semibold text-fg">Session replay</h2>
           <p className="mt-1.5 flex items-center gap-2 min-w-0 text-sm">
             <span aria-hidden="true">{countryFlag(session.country_iso)}</span>
-            <span className="font-mono text-info">{session.src_ip}</span>
+            <IpLink ip={session.src_ip} />
             <span className="text-xs text-fg-subtle">an attack from the past week</span>
           </p>
           <p className="mt-0.5 text-sm text-fg-muted truncate">

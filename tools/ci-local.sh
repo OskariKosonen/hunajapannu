@@ -86,13 +86,18 @@ EOF
 chmod +x "$WORK/bin/psql"
 
 echo "--- extracting the assertions from ci.yml ---"
-python3 - "$REPO" "$WORK/boot.sh" <<'PY'
-import sys, yaml
-repo, out = sys.argv[1], sys.argv[2]
+python3 - "$REPO" "$WORK" "$API_PORT" <<'PY'
+import re, sys, yaml
+repo, work, port = sys.argv[1:4]
+out = f"{work}/boot.sh"
 wf = yaml.safe_load(open(f"{repo}/.github/workflows/ci.yml"))
 steps = wf["jobs"]["backend"]["steps"]
 step = next(s for s in steps if s.get("name") == "Boot against a real database")
-open(out, "w").write(step["run"])
+# The workflow has a machine to itself. Here the port and the scratch files are
+# this run's own, so two runs cannot read each other's results.
+run = step["run"].replace("localhost:3999", f"localhost:{port}")
+run = re.sub(r"/tmp/(?=[\w$-]+\.(?:log|json|sql)\b)", f"{work}/", run)
+open(out, "w").write(run)
 print(f"  {len(step['run'].splitlines())} lines")
 PY
 
