@@ -16,6 +16,7 @@ const { extractPeers } = require('../lib/peers');
 const { scoreCommand } = require('../lib/honeypot-probe');
 const { staleDays } = require('../lib/daily');
 const { cleanHeartbeat } = require('../lib/heartbeat');
+const { noteSensorAddress } = require('../sensor-address');
 
 module.exports = function registerIngestRoutes(app) {
   // ============================================================================
@@ -23,7 +24,8 @@ module.exports = function registerIngestRoutes(app) {
   // ============================================================================
 
   /**
-   * Validates the Bearer token from the Authorization header.
+   * Validates the Bearer token from the Authorization header. Whoever has it is
+   * the sensor, so this is also where its address is learned.
    *
    * @param {Object} req - Express request object
    * @returns {boolean} True if authentication is valid, false otherwise
@@ -31,7 +33,9 @@ module.exports = function registerIngestRoutes(app) {
   function isAuthenticated(req) {
     const auth = req.headers.authorization || '';
     const token = auth.replace('Bearer ', '');
-    return token === API_KEY;
+    if (token !== API_KEY) return false;
+    noteSensorAddress(req.ip);
+    return true;
   }
 
   // ============================================================================

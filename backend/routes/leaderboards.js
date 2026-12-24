@@ -14,6 +14,7 @@ const { MITRE_SIGNATURES, MITRE_IDS, tagCommand } = require('../lib/mitre');
 const { cached, createCache } = require('../cache');
 const { parseLookup, programTotals } = require('../lib/command-lookup');
 const { classFilterSql, parseClassParam } = require('../lib/record-class');
+const { maskSensorAddress } = require('../sensor-address');
 
 module.exports = function registerLeaderboardRoutes(app) {
   app.get('/api/public/cowrie/mitre', (_req, res) => {
@@ -64,7 +65,10 @@ module.exports = function registerLeaderboardRoutes(app) {
     const tagged = rows.map((row) => {
       const tags = tagCommand(row.command);
       for (const t of tags) counts[t] += 1;
-      return { ...row, tags };
+      // Masked here as well as on the way out, because search looks through
+      // these rows: otherwise the number of hits would give away, digit by
+      // digit, what the response hides.
+      return { ...row, command: maskSensorAddress(row.command), tags };
     });
 
     return { rows: tagged, counts };
