@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import HistoryView from "../views/HistoryView";
+import RunningPage from "../views/RunningPage";
 import {
   axisLabels,
   coverage,
@@ -10,8 +10,10 @@ import {
   sliceRange,
   spreadMarkers,
   weekdayPattern,
+  weekdaySentence,
 } from "../lib/history";
 import { INCIDENTS } from "../lib/incidents";
+import { clearApiCache } from "../hooks/useApi";
 
 const DAY = 86_400_000;
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -112,28 +114,38 @@ describe("the arithmetic", () => {
     expect(p.rows[0].name).toBe("Monday");
     expect(p.rows.map((r) => r.median)).toEqual([200, 200, 200, 200, 200, 100, 100]);
     expect(p.spread).toBe(1);
+    expect(weekdaySentence(p)).toMatch(/^\w+ is the busiest weekday, 100% above \w+, the quietest\.$/);
     expect(weekdayPattern(makeDays("2026-01-01", "2026-01-10"), "2026-01-10")).toBeNull();
+    expect(weekdaySentence(null)).toBe("");
+    const even = weekdayPattern(makeDays("2026-01-01", "2026-03-01", (d) => (weekend(d) ? 180 : 200)), "2026-03-01");
+    expect(weekdaySentence(even)).toMatch(/hardly a weekly rhythm.* only 11% above/);
   });
 });
 
-describe("HistoryView", () => {
+describe("the year on How it runs", () => {
   const respond = (body, ok = true) => {
-    global.fetch = vi.fn(() => Promise.resolve({ ok, status: ok ? 200 : 500, json: () => Promise.resolve(body) }));
+    // Its status is tested by itself; here it never answers.
+    global.fetch = vi.fn((url) =>
+      String(url).includes("/history")
+        ? Promise.resolve({ ok, status: ok ? 200 : 500, json: () => Promise.resolve(body) })
+        : new Promise(() => {})
+    );
   };
   beforeEach(() => {
-    window.history.replaceState(null, "", "/?view=history");
+    clearApiCache();
+    window.history.replaceState(null, "", "/?view=running");
     respond(HISTORY);
   });
   afterEach(() => vi.restoreAllMocks());
 
   it("reads out the last finished day until told otherwise", async () => {
-    render(<HistoryView />);
+    render(<RunningPage />);
     expect(await screen.findByText("Wednesday, 23 December 2026")).toBeInTheDocument();
-    expect(screen.getByText("24,000 events")).toBeInTheDocument();
+    expect(screen.getByText("24,000 events").parentElement).toHaveTextContent("5 login attempts, 0 commands, 7 addresses, 1 visit.");
   });
 
   it("moves by day and by month from the keyboard, and the url follows", async () => {
-    render(<HistoryView />);
+    render(<RunningPage />);
     const chart = await screen.findByRole("slider");
     expect(chart).toHaveAttribute("aria-valuetext", "Wednesday, 23 December 2026: 24,000 events");
     fireEvent.keyDown(chart, { key: "ArrowLeft" });
@@ -147,18 +159,27 @@ describe("HistoryView", () => {
   });
 
   it("says a day without data has none, instead of zero", async () => {
-    window.history.replaceState(null, "", "/?view=history&day=2026-08-13");
-    render(<HistoryView />);
+    window.history.replaceState(null, "", "/?view=running&day=2026-08-13");
+    render(<RunningPage />);
     const chart = await screen.findByRole("slider");
     expect(chart).toHaveAttribute(
       "aria-valuetext",
       "Thursday, 13 August 2026: no events stored. Incident: Deliveries refused for four days"
     );
     expect(screen.queryByText("0 events")).not.toBeInTheDocument();
+    expect(screen.getByText("Incident 1: Deliveries refused for four days").tagName).toBe("A");
+  });
+
+  it("sends a hole nobody can explain to its own entry", async () => {
+    respond({ ...HISTORY, days: days.map((d) => (d.day === "2026-08-01" ? { ...d, state: "empty", events: null } : d)) });
+    window.history.replaceState(null, "", "/?view=running&day=2026-08-01");
+    const { container } = render(<RunningPage />);
+    const link = await screen.findByText("The cause is unknown");
+    expect(container.querySelector(link.getAttribute("href").replace(/^[^#]*/, ""))).toHaveTextContent("One day without data");
   });
 
   it("draws no bar where there is no data, and brackets the gap", async () => {
-    const { container } = render(<HistoryView />);
+    const { container } = render(<RunningPage />);
     await screen.findByRole("slider");
     // One closed shape per day with events, less the unfinished one.
     const bars = [...container.querySelectorAll('[data-series="days"], [data-series="broken"]')].map((p) => p.getAttribute("d"));
@@ -168,8 +189,20 @@ describe("HistoryView", () => {
     expect(container.querySelectorAll('[data-series="incident"]')).toHaveLength(INCIDENTS.length);
   });
 
+  it("makes each number on the chart a way to its entry, and back to the day", async () => {
+    const { container } = render(<RunningPage />);
+    await screen.findByRole("slider");
+    // On the chart, and on the step of the pipeline where it happened.
+    const links = screen.getAllByRole("link", { name: "Incident 5: A full disk stopped the database for twelve days" });
+    expect(links).toHaveLength(2);
+    fireEvent.click(links[0]);
+    expect(window.location.hash).toBe("#incident-disk-full");
+    expect(container.querySelector("#incident-disk-full")).toHaveFocus();
+    expect(screen.getByRole("slider").contains(links[0])).toBe(false);
+  });
+
   it("explains each incident by what the data holds", async () => {
-    render(<HistoryView />);
+    render(<RunningPage />);
     // The hole is still there in this series, so the page says how it came to be.
     expect(await screen.findByText(/did not follow rotated files yet\. It does now\./)).toBeInTheDocument();
     expect(screen.queryByText(/three days were skipped\. They were restored/)).toBeNull();
@@ -177,21 +210,23 @@ describe("HistoryView", () => {
   });
 
   it("an incident outside the range widens it", async () => {
-    window.history.replaceState(null, "", "/?view=history&days=30");
-    const { container } = render(<HistoryView />);
+    window.history.replaceState(null, "", "/?view=running&days=30");
+    const { container } = render(<RunningPage />);
     await screen.findByRole("slider");
     expect(container.querySelectorAll('[data-series="incident"]')).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: /Show 11 to 15 Aug 2026/ }));
+    fireEvent.click(screen.getByRole("link", { name: /11 to 15 Aug 2026, on the chart/ }));
     expect(container.querySelectorAll('[data-series="incident"]')).toHaveLength(INCIDENTS.length);
     expect(window.location.search).toContain("day=2026-08-11");
     expect(window.location.search).not.toContain("days=30");
+    expect(window.location.hash).toBe("#year");
   });
 
   it("switches the figure and keeps a real zero a zero", async () => {
-    render(<HistoryView />);
+    render(<RunningPage />);
     await screen.findByRole("slider");
     fireEvent.click(within(screen.getByRole("group", { name: "Figure" })).getByText("Commands"));
-    expect(screen.getByRole("heading", { name: "Commands typed per day" })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: /^Commands typed per day/ })).toBeInTheDocument();
+    expect(window.location.search).toContain("figure=commands");
     expect(screen.getByText("0 commands")).toBeInTheDocument();
   });
 
@@ -200,23 +235,22 @@ describe("HistoryView", () => {
       d.day < "2026-12-20" ? { ...d, state: "pending", events: null, commands: null, logins: null, uniqueIps: null, sessions: null } : d
     );
     respond({ ...HISTORY, days: pending, summary: { ...HISTORY.summary, daysWithData: 4, daysPending: 391, longestGap: null } });
-    render(<HistoryView />);
-    expect(await screen.findByText(/391 still to count/)).toBeInTheDocument();
-    expect(screen.queryByText("None")).not.toBeInTheDocument();
+    render(<RunningPage />);
+    expect(await screen.findByText(/391 are still to count/)).toBeInTheDocument();
+    expect(screen.queryByText(/longest gap/)).not.toBeInTheDocument();
     expect(screen.queryByText(/No events are stored for/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Not counted yet, filled in automatically/)).toBeInTheDocument();
   });
 
   it("survives an empty database", async () => {
     respond({ timezone: "UTC", from: null, to: null, summary: null, days: [] });
-    render(<HistoryView />);
+    render(<RunningPage />);
     expect(await screen.findByText("No history yet.")).toBeInTheDocument();
   });
 
   it("reports a failed request", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     respond({}, false);
-    render(<HistoryView />);
-    expect(await screen.findByText(/Failed to load the history/)).toBeInTheDocument();
+    render(<RunningPage />);
+    expect(await screen.findByText(/Could not load the days/)).toBeInTheDocument();
   });
 });
