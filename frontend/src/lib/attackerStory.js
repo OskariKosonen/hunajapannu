@@ -1,4 +1,4 @@
-import { countryName, formatNumber } from "./format";
+import { countryInProse, formatNumber } from "./format";
 
 /**
  * One address's history, told in a sentence or two.
@@ -7,20 +7,16 @@ import { countryName, formatNumber } from "./format";
  * figures add up to: "This address in Brazil tried 412 passwords over 3 days
  * and never ran a command." Every clause here is a field from the API; a
  * field that is missing drops its clause and nothing is guessed in its place.
+ *
+ * Exports
+ *   attackerStory(profile)      one or two sentences as plain text
+ *   contextSentences(profile)   what else is known, the most telling first
+ *   timePhrase, loginPhrase, count   its clauses, for lib/attackerAnswer.js
  */
 
-const count = (n, one, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`;
+export const count = (n, one, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
-// Countries whose English name takes an article: "in the Netherlands".
-const WITH_ARTICLE = new Set([
-  "AE", "BS", "CD", "CF", "CG", "CK", "DO", "FK", "FO", "GB", "GM", "KM", "KY", "MH", "MV", "NL",
-  "PH", "SB", "SC", "TC", "US", "VG", "VI",
-]);
-
-function placePhrase(iso) {
-  if (!iso) return "";
-  return ` in ${WITH_ARTICLE.has(iso.toUpperCase()) ? "the " : ""}${countryName(iso)}`;
-}
+const placePhrase = (iso) => (iso ? ` in ${countryInProse(iso)}` : "");
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -31,7 +27,7 @@ const DAY = 24 * HOUR;
  * the address mostly stayed away: "over 151 days" would describe two visits
  * as a five-month siege.
  */
-function timePhrase(from, to, activeDays) {
+export function timePhrase(from, to, activeDays) {
   const ms = new Date(to) - new Date(from);
   if (!from || !to || !Number.isFinite(ms) || ms < 0) return "";
   if (ms < MINUTE) return " in under a minute";
@@ -47,7 +43,7 @@ function timePhrase(from, to, activeDays) {
 }
 
 /** What it did about getting in. Null when it never tried a password. */
-function loginPhrase({ logins, passwords }) {
+export function loginPhrase({ logins, passwords }) {
   if (!logins) return null;
   // An empty password is an attempt with no password to count.
   if (!passwords) return `made ${count(logins, "login attempt")} without a password`;
@@ -62,8 +58,8 @@ function loginPhrase({ logins, passwords }) {
 function commandPhrase({ commands, sessions, sessions_with_commands: active }) {
   if (!commands) return "never ran a command";
   if (sessions > 1 && active > 0) {
-    if (active === sessions) return `ran commands in ${sessions === 2 ? "both" : `all ${formatNumber(sessions)}`} of its sessions`;
-    return `ran commands in ${formatNumber(active)} of its ${formatNumber(sessions)} sessions`;
+    if (active === sessions) return `ran commands in ${sessions === 2 ? "both" : `all ${formatNumber(sessions)}`} of its visits`;
+    return `ran commands in ${formatNumber(active)} of its ${formatNumber(sessions)} visits`;
   }
   return `ran ${count(commands, "command")}`;
 }
@@ -85,29 +81,32 @@ function activitySentence(p) {
   return `${subject} ${visits}${p.sessions > 1 ? when : ""} and never tried to log in.`;
 }
 
-/** The most telling other thing known about it, or nothing. */
-function contextSentence(p) {
+/** Everything else known about it, the most telling first. */
+export function contextSentences(p) {
+  const said = [];
   if (p.peer?.list_count) {
-    return `It was also on ${count(p.peer.list_count, "peer list")} that a botnet worm brought with it.`;
+    said.push(`It was also on ${count(p.peer.list_count, "peer list")} that a botnet worm brought with it.`);
   }
   if (p.tunnels?.requests) {
     const times = p.tunnels.requests === 1 ? "once" : `${formatNumber(p.tunnels.requests)} times`;
-    return `It also tried ${times} to relay traffic through the server.`;
+    said.push(`It also tried ${times} to relay traffic through the server.`);
   }
-  if (p.payload_host?.urls) return "Commands captured here also download files from it.";
+  if (p.payload_host?.urls) said.push("Commands captured here also download files from it.");
   if (p.client?.shared_with > 0) {
     const n = p.client.shared_with;
-    return `Its SSH client has the same fingerprint as ${
-      n === 1 ? "one other address" : `${formatNumber(n)} other addresses`
-    } seen here.`;
+    said.push(
+      `Its SSH client has the same fingerprint as ${
+        n === 1 ? "one other address" : `${formatNumber(n)} other addresses`
+      } seen here.`
+    );
   }
-  return "";
+  return said;
 }
 
 /** @returns {string} One or two sentences, or "" when there is no profile. */
 export function attackerStory(profile) {
   if (!profile) return "";
-  if (profile.events) return [activitySentence(profile), contextSentence(profile)].filter(Boolean).join(" ");
+  if (profile.events) return [activitySentence(profile), contextSentences(profile)[0]].filter(Boolean).join(" ");
 
   // Never connected, but known from what others brought.
   const known = [];

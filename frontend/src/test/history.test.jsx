@@ -98,7 +98,7 @@ describe("the arithmetic", () => {
   });
 
   it("only calls an incident a gap when the data has one", () => {
-    const [cloudflare, , , disk] = INCIDENTS;
+    const [cloudflare, disk] = ["cloudflare-403", "disk-full"].map((id) => INCIDENTS.find((i) => i.id === id));
     expect(coverage(cloudflare, days)).toEqual({ state: "missing", missing: AUG_GAP });
     // Twelve days of outage, all replayed afterwards: no gap to claim.
     expect(coverage(disk, days)).toEqual({ state: "complete", missing: [] });
@@ -162,7 +162,7 @@ describe("HistoryView", () => {
     await screen.findByRole("slider");
     expect(container.querySelectorAll('[data-series="line"]')).toHaveLength(2);
     expect(container.querySelectorAll('[data-series="empty"]')).toHaveLength(1);
-    expect(container.querySelectorAll('[data-series="incident"]')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-series="incident"]')).toHaveLength(INCIDENTS.length);
   });
 
   it("explains each incident by what the data holds", async () => {
@@ -177,7 +177,7 @@ describe("HistoryView", () => {
     await screen.findByRole("slider");
     expect(container.querySelectorAll('[data-series="incident"]')).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: /Show 11 to 15 Aug 2026/ }));
-    expect(container.querySelectorAll('[data-series="incident"]')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-series="incident"]')).toHaveLength(INCIDENTS.length);
     expect(window.location.search).toContain("day=2026-08-11");
     expect(window.location.search).not.toContain("days=30");
   });
