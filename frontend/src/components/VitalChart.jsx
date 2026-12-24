@@ -15,13 +15,14 @@ import { formatClock } from "../lib/format";
  * @param {Array<{at: string}>} series  half-hour buckets, oldest first
  * @param {string} field                which reading to draw
  * @param {number} span                 smallest range the scale may cover
- * @param {function} format             value -> text
+ * @param {function} format             value -> text, without its unit
+ * @param {string} [unit]               said once for a range: "36.1 to 38.7 °C"
  */
 
 const H = 56;
 const PAD = 4;
 
-const VitalChart = ({ label, series, field, span, format }) => {
+const VitalChart = ({ label, series, field, span, format, unit = "" }) => {
   const [containerRef, W] = useMeasuredWidth(280);
   const [hover, setHover] = useState(null);
 
@@ -58,16 +59,16 @@ const VitalChart = ({ label, series, field, span, format }) => {
     <figure className="min-w-0">
       <figcaption className="flex items-baseline justify-between gap-3 text-sm">
         <span className="text-fg-muted">{label}</span>
-        <span className="tabular-nums text-fg-subtle">
+        <span className="whitespace-nowrap tabular-nums text-fg-subtle">
           {at != null ? (
             <>
-              {formatClock(series[at].at)} <span className="ml-1 text-fg">{format(values[at])}</span>
+              {formatClock(series[at].at)} <span className="ml-1 text-fg">{format(values[at]) + unit}</span>
             </>
           ) : low === high ? (
             // Only once there is most of a day to say it about.
-            `${format(low)}${values.filter((v) => v != null).length >= values.length * 0.9 ? " all day" : ""}`
+            `${format(low)}${unit}${values.filter((v) => v != null).length >= values.length * 0.9 ? " all day" : ""}`
           ) : (
-            `${format(low)} to ${format(high)}`
+            `${format(low)} to ${format(high)}${unit}`
           )}
         </span>
       </figcaption>
@@ -78,7 +79,7 @@ const VitalChart = ({ label, series, field, span, format }) => {
           viewBox={`0 0 ${W} ${H}`}
           className="block max-w-full"
           role="img"
-          aria-label={`${label}, last 24 hours: between ${format(low)} and ${format(high)}.`}
+          aria-label={`${label}, last 24 hours: between ${format(low)} and ${format(high)}${unit}.`}
         >
           <line x1="0" x2={W} y1={H - 0.5} y2={H - 0.5} stroke="rgb(var(--line))" />
           <path
