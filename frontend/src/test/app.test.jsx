@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import App from "../App";
 import { incidentList } from "../lib/incidents";
-import { NAV_PAGES } from "../lib/pages";
+import { NAV_PAGES, filteredPart } from "../lib/pages";
 import { PLACES, incidentAnchor } from "../lib/siteSearch";
 
 /**
@@ -209,6 +209,14 @@ describe("App", () => {
       await waitFor(() => expect(requested.some((u) => u.includes("/commands") && u.includes("search=wget"))).toBe(true));
     });
 
+    it("lead to the part of the page their filter is about", () => {
+      const part = (view, query) => filteredPart(view, new URLSearchParams(query));
+      expect(part("guess", "cred=root")).toBe("pairs");
+      expect(part("inside", "tag=T1105")).toBe("commands");
+      expect(part("inside", "cmd=&pick=cc:NL")).toBe("");
+      expect(part("overview", "cmd=wget")).toBe("");
+    });
+
     it("fall back to the front page when they mean nothing", () => {
       at("?view=nope");
       render(<App />);
@@ -242,6 +250,23 @@ describe("App", () => {
   });
 
   describe("following something", () => {
+    it("finds a login that is not among the common ones, and puts it in the table", async () => {
+      const rare = { username: "root", password: "v6FHc", total: 194, unique_ips: 47 };
+      const common = global.fetch;
+      global.fetch = vi.fn((url) =>
+        String(url).includes("search=v6FHc")
+          ? Promise.resolve({ ok: true, json: () => Promise.resolve({ rows: [{ ...rare, username: "admin" }, rare], total: 2 }) })
+          : common(url)
+      );
+      at("?view=guess&pick=cred:root/v6FHc");
+      render(<App />);
+      const table = await screen.findByRole("table", { name: "Logins" });
+      const link = await within(table).findByRole("link", { name: "root / v6FHc" });
+      expect(link).toHaveAttribute("aria-current", "true");
+      expect(within(table).queryByRole("link", { name: "admin / v6FHc" })).toBeNull();
+      await waitFor(() => expect(bar()).toHaveTextContent("Tried 194 times from 47 addresses."));
+    });
+
     const bar = () => screen.getByText(/^Following/).closest('[role="status"]');
 
     it("names it, says where else it turns up, and ends on Escape", async () => {
@@ -290,7 +315,7 @@ describe("App", () => {
     it("shows the events as people, and one by one on request", async () => {
       render(<App />);
       const button = await screen.findByRole("button", { name: /Show the latest \d+ events one by one/ });
-      expect(screen.getByText("Connected without trying to log in.")).toBeInTheDocument();
+      expect(await screen.findByText("Connected without trying to log in.")).toBeInTheDocument();
       fireEvent.click(button);
       expect(window.location.search).toBe("?feed=all");
       expect(await screen.findByRole("table", { name: "Newest events" })).toBeInTheDocument();
@@ -431,9 +456,37 @@ describe("App", () => {
 
       expect(await screen.findByRole("heading", { level: 2, name: "What you did" })).toBeInTheDocument();
       expect(screen.getByText(/ran 2 different commands\. All of them have also been run by bots here/)).toBeInTheDocument();
-      expect(screen.getByTitle(/^Ingress Tool Transfer/)).toBeInTheDocument();
-      fireEvent.click(await screen.findByRole("button", { name: /open the recorded session/i }));
+      expect(screen.getByRole("link", { name: "Brings in tools from elsewhere" })).toHaveAttribute("href", "/?view=inside&tag=T1105#techniques");
+      fireEvent.click(await screen.findByRole("link", { name: "Open the recorded visit" }));
       expect(window.location.search).toContain("session=abc123");
+    });
+
+    it("has the visit waiting for a reader who went to look at something else", async () => {
+      render(<App />);
+      await logIn("123456");
+      await screen.findByRole("log");
+      type("cd /tmp");
+      fireEvent.click(within(nav()).getByRole("link", { name: "Who attacks" }));
+      await waitFor(() => expect(screen.queryByRole("log")).toBeNull());
+
+      at("?view=try");
+      fireEvent(window, new PopStateEvent("popstate"));
+      const log = await screen.findByRole("log");
+      expect(log).toHaveTextContent("root@server:~# cd /tmp");
+      expect(await within(log).findByText(/Bots have run exactly this/)).toBeInTheDocument();
+      // The machine is as it was left, and the heading and not the prompt has the focus.
+      expect(screen.getByLabelText(/root@server:\/tmp#/)).toBeInTheDocument();
+      expect(h1()).toHaveFocus();
+    });
+
+    it("starts over on request", async () => {
+      render(<App />);
+      await logIn("123456");
+      await screen.findByRole("log");
+      type("exit");
+      fireEvent.click(await screen.findByRole("button", { name: "Start again" }));
+      expect(screen.getByRole("heading", { level: 2, name: "Log in" })).toHaveFocus();
+      expect(screen.queryByRole("log")).toBeNull();
     });
 
     it("still works when the API does not", async () => {
@@ -572,12 +625,11 @@ describe("App", () => {
       window.history.replaceState(null, "", "/?view=inside");
       render(<App />);
       expect(await screen.findByText("systemd-detect-virt; dmidecode")).toBeInTheDocument();
-      // Scoped by title: a bare "8" also appears in other panels on the page.
-      expect(screen.getByTitle("Accumulated rule weight")).toHaveTextContent("8");
-      // The row says what kind of check it was, and the full rule list stays
-      // reachable on hover rather than printed as eight chips per row.
-      expect(screen.getByText("hypervisor check")).toBeInTheDocument();
-      expect(screen.getByTitle("virt-detection-tool, dmi-identity")).toBeInTheDocument();
+      const row = screen.getByText("systemd-detect-virt; dmidecode").closest("tr");
+      expect(within(row).getByText("8")).toBeInTheDocument();
+      // Every rule that counted is in the row, in words and not on hover.
+      expect(within(row).getByText("Reads who made the hardware")).toBeInTheDocument();
+      expect(row).toHaveTextContent("It also runs a program that can tell a virtual machine from a real one.");
     });
   });
 });

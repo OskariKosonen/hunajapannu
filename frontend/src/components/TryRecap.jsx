@@ -1,18 +1,17 @@
 import { memo, useMemo } from "react";
-import Panel from "./ui/Panel";
+import { TryTranscript } from "./TryShell";
 import Button from "./ui/Button";
-import DataTable from "./ui/DataTable";
-import TechniqueBadge from "./TechniqueBadge";
-import { ReplayIcon, TimelineIcon } from "./ui/icons";
-import { formatNumber } from "../lib/format";
+import IpLink from "./ui/IpLink";
+import PageLink from "./ui/PageLink";
+import { buttonClass } from "./ui/buttonClass";
+import { formatDuration, formatNumber } from "../lib/format";
 import { summariseSession } from "../lib/explain";
 import { inCommon, recap } from "../lib/shell/guide";
-import { compareShort } from "../lib/shell/lookup";
-import { shortTechniqueName } from "../hooks/useCatalogue";
+import { techniqueInfo } from "../lib/techniqueNames";
 
 /**
- * What the visitor did, set against what bots do, and then a real session to
- * open. The simulated part ends here and says so: the second panel is the
+ * What the visitor did, set against what bots do, and then a real visit to
+ * open. The simulated part ends here and says so: the second half is the
  * genuine article.
  */
 
@@ -20,7 +19,7 @@ const and = (items) =>
   items.map((item, i) => (
     <span key={item}>
       {i > 0 && (i === items.length - 1 ? " and " : ", ")}
-      <span className="font-mono text-fg">{item}</span>
+      <span className="mono text-fg">{item}</span>
     </span>
   ));
 
@@ -37,105 +36,76 @@ const opening = ({ steps, shared, lookedUp }, login) => {
   return `${ran} ${count} of them ${shared === 1 ? "has" : "have"} also been run by bots here, word for word or with another address.`;
 };
 
-const TryRecap = ({ panelRef, entries, programs, login, mitreById, featured, onOpenSession, onNavigate, onRestart }) => {
-  const result = useMemo(() => recap(entries), [entries]);
+const H2 = "text-h2 font-medium focus:outline-none";
+
+const TryRecap = ({ headingRef, visit, featured, onRestart }) => {
+  const { login, programs } = visit;
+  // Leaving is how a visit ends, not one of its steps.
+  const result = useMemo(() => recap(visit.entries.filter((e) => !/^(?:exit|logout)$/.test(e.line))), [visit.entries]);
   const session = featured?.session;
   const events = useMemo(() => featured?.events ?? [], [featured]);
   const summary = useMemo(() => summariseSession(events), [events]);
   const common = useMemo(() => inCommon(programs, events), [programs, events]);
 
-  const columns = useMemo(
-    () => [
-      {
-        key: "line",
-        header: "Your command",
-        primary: true,
-        render: (row) => (
-          <div className="min-w-0">
-            <div className="font-mono text-[0.8125rem] text-fg [overflow-wrap:anywhere]">
-              {row.line}
-              {row.times > 1 && <span className="text-fg-subtle"> ×{row.times}</span>}
-            </div>
-            {row.meaning && <p className="mt-0.5 text-xs text-fg-subtle">{row.meaning}</p>}
-          </div>
-        ),
-      },
-      {
-        key: "tags",
-        header: "Techniques",
-        width: "13rem",
-        render: (row) => (
-          <span className="text-xs text-fg-muted">
-            {row.tags.map((id) => shortTechniqueName(mitreById[id]?.name || id)).join(", ") || "—"}
-          </span>
-        ),
-      },
-      {
-        key: "found",
-        header: "Run by bots",
-        align: "right",
-        width: "13rem",
-        className: "text-fg-muted",
-        render: (row) => compareShort(row.found),
-      },
-    ],
-    [mitreById]
-  );
-
   return (
-    <div className="space-y-4">
-      <Panel
-        ref={panelRef}
-        tabIndex={-1}
-        title="What you did"
-        description={opening(result, login)}
-        actions={
-          <Button onClick={onRestart}>
-            <ReplayIcon size={13} />
+    <>
+      <TryTranscript visit={visit} done />
+
+      <div className="mt-[clamp(56px,6vw,88px)] grid gap-x-[clamp(48px,7vw,112px)] gap-y-16 md:grid-cols-2">
+        <section aria-labelledby="what-you-did">
+          <h2 id="what-you-did" ref={headingRef} tabIndex={-1} className={H2}>
+            What you did
+          </h2>
+          <p className="mt-5 max-w-[36em] text-lede text-fg-muted">{opening(result, login)}</p>
+          {result.techniques.length > 0 && (
+            <>
+              <p className="mt-5 text-sm text-fg-subtle">Techniques in it, by their MITRE ATT&amp;CK codes</p>
+              <ul className="mt-1.5">
+                {result.techniques.map((id) => (
+                  <li key={id}>
+                    <PageLink to="inside" params={{ tag: id }} hash="techniques" className="inline-block py-1">
+                      {techniqueInfo(id).name}
+                    </PageLink>{" "}
+                    <span className="text-2xs text-fg-subtle">{id}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <Button onClick={onRestart} size="md" className="mt-7">
             Start again
           </Button>
-        }
-        footer={
-          result.techniques.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1">MITRE ATT&CK techniques in your session</span>
-              {result.techniques.map((id) => (
-                <TechniqueBadge key={id} id={id} technique={mitreById[id]} />
-              ))}
-            </div>
-          )
-        }
-        flush={result.steps.length > 0}
-        className="focus:outline-none"
-      >
-        {result.steps.length > 0 && (
-          <DataTable columns={columns} rows={result.steps} rowKey={(row) => row.line} />
-        )}
-      </Panel>
+        </section>
 
-      <Panel
-        title="Now a real one"
-        description={
-          session ? (
-            <>
-              {summary ?? "This session was recorded on the honeypot in the past week."}
-              {common.length > 0 && <> Like you, it used {and(common)}.</>}
-            </>
-          ) : (
-            "Every command on the Commands page was run on the honeypot by somebody else."
-          )
-        }
-      >
-        {session ? (
-          <Button onClick={() => onOpenSession(session.session_id)}>
-            <TimelineIcon size={13} />
-            Open the recorded session
-          </Button>
-        ) : (
-          <Button onClick={() => onNavigate("commands")}>Open Commands</Button>
-        )}
-      </Panel>
-    </div>
+        <section aria-labelledby="a-real-one">
+          <h2 id="a-real-one" className={H2}>
+            Now a real one
+          </h2>
+          <p className="mt-5 max-w-[36em] text-lede text-fg-muted">
+            {session ? (
+              <>
+                {summary ?? "This visit was recorded on the honeypot in the past week."}{" "}
+                {session.duration_ms > 0 && `It took ${formatDuration(session.duration_ms)}, and yours ${formatDuration(visit.finishedAt)}.`}
+                {common.length > 0 && <> Like you, it used {and(common)}.</>}
+              </>
+            ) : (
+              "Every command under What they do was run on the honeypot by somebody else."
+            )}
+          </p>
+          <p className="mt-7">
+            {session ? (
+              <IpLink ip={session.src_ip} session={session.session_id} className={buttonClass({ variant: "primary", size: "md", className: "!no-underline" })}>
+                Open the recorded visit
+              </IpLink>
+            ) : (
+              <PageLink to="inside" hash="commands" plain className={buttonClass({ variant: "primary", size: "md" })}>
+                See what they do
+              </PageLink>
+            )}
+          </p>
+        </section>
+      </div>
+    </>
   );
 };
 
