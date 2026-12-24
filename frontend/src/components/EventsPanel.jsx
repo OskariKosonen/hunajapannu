@@ -196,6 +196,7 @@ const EventsPanel = ({
         // The overview shows a fixed handful, whole; the full feed runs the
         // page's length.
         maxHeight="none"
+        fillsPage={!compact}
         renderCard={renderCard}
         skeletonRows={compact ? 8 : 12}
       />

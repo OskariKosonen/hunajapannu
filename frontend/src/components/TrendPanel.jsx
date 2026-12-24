@@ -20,6 +20,7 @@ const TrendPanel = ({ trend, trendError, trendLoading, height = 200 }) => {
       title="Events per hour"
       meta="Last 24 hours"
     >
+      {trendLoading && trend.length === 0 && <div className="mb-3 h-5" aria-hidden="true" />}
       {chartData.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <span className="text-fg-muted">

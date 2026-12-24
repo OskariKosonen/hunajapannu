@@ -46,6 +46,10 @@ const DataTable = ({
   maxHeight = "28rem",
   renderCard,
   skeletonRows = 6,
+  // For a long table that runs the page's length: hold a screenful while it
+  // loads. Six placeholder rows gave way to twenty-five real ones, and whatever
+  // came next was shoved off the screen.
+  fillsPage = false,
   className = "",
 }) => {
   const isMobile = useMediaQuery("(max-width: 767px)");
@@ -86,7 +90,7 @@ const DataTable = ({
       // Hold the table's full height while it loads, so the rows arriving do
       // not push everything below the panel down the page.
       body = (
-        <div style={{ minHeight: scrolls ? maxHeight : undefined }}>
+        <div style={{ minHeight: scrolls ? maxHeight : fillsPage ? "100vh" : undefined }}>
           <Skeleton rows={skeletonRows} className="p-4" />
         </div>
       );

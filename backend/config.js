@@ -71,7 +71,9 @@ const CACHE_STALE_MS = Number(process.env.CACHE_STALE_MS ?? 10 * 60 * 1000);
 
 const RATE_LIMIT_CONFIG = {
   WINDOW_MS: 15 * 60 * 1000,  // 15 minutes
-  MAX_REQUESTS: 500,           // max requests per window
+  // Per address, and an office shares one. A visitor who opens every view uses
+  // about 150; almost all of it comes out of the cache.
+  MAX_REQUESTS: 2000,
 };
 
 // Secrets come from the environment now, never hardcoded. Fail loudly at

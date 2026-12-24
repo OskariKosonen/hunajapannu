@@ -66,6 +66,7 @@ const TopCredentialsPanel = ({ creds, credsError, credsLoading, credsTotal, sear
         errorLabel="Failed to load credentials"
         emptyTitle={search ? "No credentials match that search." : "No credentials data yet."}
         maxHeight="none"
+        fillsPage
       />
     </Panel>
   );
