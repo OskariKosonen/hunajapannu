@@ -251,7 +251,8 @@ jobs:
             "$PUB/creds/anatomy" \
             "$PUB/origins/concentration" \
             "$PUB/clients" \
-            "$PUB/tunnels" ; do
+            "$PUB/tunnels" \
+            "$PUB/ips/1.2.3.4" ; do
             assert "200 ${path#"$API/"}" "200" "$(status "$path")"
           done
 
@@ -309,6 +310,33 @@ jobs:
           assert "known session resolves" "s001" "$(jq_get "$PUB/sessions/s001" '.session.session_id')"
           assert "its timeline has events" "true" "$(jq_get "$PUB/sessions/s001" '.events | length > 0')"
           assert "missing session 404s" "404" "$(status "$PUB/sessions/does-not-exist")"
+
+          echo "--- one address in full ---"
+          # Asserted before the client/tunnel rows below are added to it: s001
+          # is this address's only session, one login and four commands.
+          assert "profile counts its events"     "5"   "$(jq_get "$PUB/ips/1.2.3.4" '.events')"
+          assert "and its logins and commands"   "1|4" "$(jq_get "$PUB/ips/1.2.3.4" '"\(.logins)|\(.commands)"')"
+          assert "and says where it is"          "CN|4134" "$(jq_get "$PUB/ips/1.2.3.4" '"\(.country_iso)|\(.asn)"')"
+          assert "it covers everything it has"   "false" "$(jq_get "$PUB/ips/1.2.3.4" '.window.capped')"
+          assert "its session can be opened"     "s001" "$(jq_get "$PUB/ips/1.2.3.4" '.recent_sessions[0].session_id')"
+          assert "its commands carry techniques" "true" \
+            "$(jq_get "$PUB/ips/1.2.3.4" '[.top_commands[].tags[]] | index("T1105") != null')"
+          assert "the URL it fetched is listed"  "http://1.2.3.4/bins.sh" \
+            "$(jq_get "$PUB/ips/1.2.3.4" '.download_urls.rows[0]')"
+          assert "repeated commands collapse"    "6|1" \
+            "$(jq_get "$PUB/ips/203.0.113.9" '"\(.commands)|\(.distinct_commands)"')"
+          # A payload server that never connected is still a known address.
+          assert "a download host has a profile" "0|1" \
+            "$(jq_get "$PUB/ips/9.8.7.6" '"\(.events)|\(.payload_host.urls)"')"
+          assert "a mapped address is the same address" "1.2.3.4" \
+            "$(jq_get "$PUB/ips/::ffff:1.2.3.4" '.ip')"
+          assert "404 for an address never seen"     "404" "$(status "$PUB/ips/8.8.4.4")"
+          assert "and again from the cache"          "404" "$(status "$PUB/ips/8.8.4.4")"
+          assert "404 for an unseen IPv6 address"    "404" "$(status "$PUB/ips/2001:db8::1")"
+          # '1.2.3.4/16'::inet is valid SQL and names 65,536 addresses.
+          assert "rejects a range"                   "400" "$(status "$PUB/ips/1.2.3.4%2F16")"
+          assert "rejects a zone, which inet cannot parse" "400" "$(status "$PUB/ips/fe80::1%25eth0")"
+          assert "rejects anything else"             "400" "$(status "$PUB/ips/not-an-ip")"
 
           echo "--- response caching ---"
           # Every read endpoint shares one cache with a single-flight in front
@@ -848,6 +876,41 @@ jobs:
             "$(jq_get "$PUB/clients?days=365" '[.hassh[].hassh] | index("06046964c022c6407d15a27b12a6a4fb") != null')"
           assert "tunnels groups by destination" "smtp.example.com:25" \
             "$(jq_get "$PUB/tunnels?days=365" '.hosts[0] | "\(.dst_host):\(.dst_port)"')"
+
+          echo "--- an address with everything on its profile ---"
+          # A new address, because profiles are cached for five minutes. Two
+          # sessions, a client identity, a relay request, and three of Cowrie's
+          # own log lines, one of which names a captured file.
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -H "Authorization: Bearer $INGEST_API_KEY" \
+            -d '{"events":[
+                  {"src_ip":"203.0.113.60","session_id":"ci-a1","username":"root","password":"a"},
+                  {"src_ip":"203.0.113.60","session_id":"ci-a1","username":"root","password":"b"},
+                  {"src_ip":"203.0.113.60","session_id":"ci-a2","username":"root","password":"b"},
+                  {"src_ip":"203.0.113.60","session_id":"ci-a2","command":"id"},
+                  {"src_ip":"203.0.113.60","session_id":"ci-a2","command":"Remote SSH version: SSH-2.0-Go"},
+                  {"src_ip":"203.0.113.60","session_id":"ci-a2","command":"SFTP Uploaded file \"sshd\" to var/lib/cowrie/downloads/aaaa1111bbbb2222cccc3333dddd4444eeee5555ffff6666aaaa7777bbbb8888"},
+                  {"kind":"client","src_ip":"203.0.113.60","session_id":"ci-a1","client_version":"SSH-2.0-libssh2_1.9.0"},
+                  {"kind":"client","src_ip":"203.0.113.60","session_id":"ci-a1","hassh":"06046964c022c6407d15a27b12a6a4fb"},
+                  {"kind":"tunnel","src_ip":"203.0.113.60","session_id":"ci-a1","dst_host":"mail.example.com","dst_port":25}
+                ]}' "$API/api/cowrie/events" >/dev/null
+          prof=$(curl -fsS "$PUB/ips/203.0.113.60")
+          prof_get() { echo "$prof" | jq -r "$1"; }
+          assert "attempts and distinct passwords differ" "3|2" "$(prof_get '"\(.logins)|\(.passwords)"')"
+          assert "sessions, and how many ran something"   "2|1" "$(prof_get '"\(.sessions)|\(.sessions_with_commands)"')"
+          # Same rule as every other endpoint: a log line is not a command.
+          assert "log lines are not counted as commands"  "1"   "$(prof_get '.commands')"
+          assert "nor listed as one"                      "id"  "$(prof_get '[.top_commands[].command] | join(",")')"
+          assert "but the file one names is linked"       "42"  "$(prof_get '.files[0].vt_malicious')"
+          assert "its client is identified"  "SSH-2.0-libssh2_1.9.0" "$(prof_get '.client.client_version')"
+          # 203.0.113.7 posted the same HASSH earlier.
+          assert "and matched to one other address"       "1"   "$(prof_get '.client.shared_with')"
+          assert "its relay attempt is listed" "1|mail.example.com:25" \
+            "$(prof_get '"\(.tunnels.requests)|\(.tunnels.destinations[0].dst_host):\(.tunnels.destinations[0].dst_port)"')"
+          assert "newest session first"                   "2"   "$(prof_get '.recent_sessions | length')"
+          # 8.8.8.8 was only ever an argument to the worm.
+          assert "a botnet peer that never connected"     "0|1" \
+            "$(jq_get "$PUB/ips/8.8.8.8" '"\(.events)|\(.peer.list_count)"')"
 
           exit $fail
 
