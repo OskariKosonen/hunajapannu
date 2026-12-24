@@ -18,6 +18,7 @@ const rateLimit = require('express-rate-limit');
 const { RATE_LIMIT_CONFIG, PORT } = require('./config');
 const { pool } = require('./db');
 const { initGeoIP } = require('./geo');
+const { startDailyRefresh } = require('./daily');
 
 const registerIngestRoutes = require('./routes/ingest');
 const registerHealthRoutes = require('./routes/health');
@@ -30,6 +31,7 @@ const registerInfrastructureRoutes = require('./routes/infrastructure');
 const registerSummaryRoutes = require('./routes/summary');
 const registerBotnetRoutes = require('./routes/botnet');
 const registerInsightRoutes = require('./routes/insights');
+const registerHistoryRoutes = require('./routes/history');
 
 // ============================================================================
 // Application Setup
@@ -80,10 +82,13 @@ registerInfrastructureRoutes(app);
 registerSummaryRoutes(app);
 registerBotnetRoutes(app);
 registerInsightRoutes(app);
+registerHistoryRoutes(app);
 
 // ============================================================================
 // Graceful Shutdown
 // ============================================================================
+
+let stopDailyRefresh = () => {};
 
 /**
  * Gracefully shuts down the server on SIGTERM/SIGINT.
@@ -91,6 +96,7 @@ registerInsightRoutes(app);
  */
 async function gracefulShutdown(signal) {
   console.log(`\n${signal} received, shutting down gracefully...`);
+  stopDailyRefresh();
 
   try {
     await pool.end();
@@ -121,5 +127,6 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
   app.listen(PORT, () => {
     console.log(`Cowrie API server listening on port ${PORT}`);
     console.log(`Health check available at: http://localhost:${PORT}/health`);
+    stopDailyRefresh = startDailyRefresh();
   });
 })();

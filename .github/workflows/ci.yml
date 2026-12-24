@@ -222,8 +222,44 @@ jobs:
           assert "the ioc backfill extracted the seeded urls" "3" \
             "$("${PSQL[@]}" -qtA -c "SELECT count(*) FROM cowrie_iocs WHERE ioc_type = 'url'")"
 
+          echo "--- daily counts: the backfill (migration 017) ---"
+          # Bare connections from before the seed, straight into the table: no
+          # username, command or network, so no other assertion sees them. Six
+          # days ago has two, four days ago one, and the day between nothing.
+          day() { date -u -d "$1 days ago" +%F; }
+          "${PSQL[@]}" -v ON_ERROR_STOP=1 -q -c "
+            INSERT INTO cowrie_events (\"timestamp\", src_ip, session_id) VALUES
+              ('$(day 6) 00:00:00+00',     '198.51.100.200', 'ci-d1'),
+              ('$(day 6) 23:59:59.999+00', '198.51.100.200', 'ci-d2'),
+              ('$(day 4) 12:00:00+00',     '198.51.100.201', 'ci-d3')"
+          PAUSE=0 ../db/backfill/017_daily.sh "${PSQL[@]}" > /tmp/daily.log 2>&1 || {
+            echo "  FAIL the daily backfill errored:"; tail -20 /tmp/daily.log; fail=1;
+          }
+          assert "the backfill counts every finished day" "true" \
+            "$(grep -q '^  done. 6 days counted' /tmp/daily.log && echo true || echo false)"
+          # Both ends of the UTC day belong to it.
+          assert "a day holds its first and last moment" "2|0|0|2|1|2" \
+            "$("${PSQL[@]}" -qtA -c "SELECT events, logins, commands, connections, unique_ips, sessions FROM cowrie_daily WHERE day = '$(day 6)'")"
+          assert "a day with nothing stored is counted too" "0" \
+            "$("${PSQL[@]}" -qtA -c "SELECT events FROM cowrie_daily WHERE day = '$(day 5)'")"
+          PAUSE=0 ../db/backfill/017_daily.sh "${PSQL[@]}" > /tmp/daily2.log 2>&1 || fail=1
+          assert "a second run finds nothing to do" "true" \
+            "$(grep -q '^  done. 0 days counted' /tmp/daily2.log && echo true || echo false)"
+          # A count from before its day ended is half a day. The API stopping at
+          # noon leaves one behind.
+          "${PSQL[@]}" -q -c "UPDATE cowrie_daily SET counted_at = '$(day 4) 13:00:00+00' WHERE day = '$(day 4)'"
+          PAUSE=0 ../db/backfill/017_daily.sh "${PSQL[@]}" > /tmp/daily3.log 2>&1 || fail=1
+          assert "a count taken mid-day is taken again" "true" \
+            "$(grep -q '^  done. 1 days counted' /tmp/daily3.log && echo true || echo false)"
+          # CI connects as postgres, so a missing grant would only show up in
+          # production, as a refresh that fails every ten minutes.
+          assert "the API's role can write the new tables" "t" \
+            "$("${PSQL[@]}" -qtA -c "SELECT bool_and(has_table_privilege('cowrie_user', t, 'SELECT, INSERT')) AND has_table_privilege('cowrie_user', 'cowrie_daily', 'UPDATE') AND has_table_privilege('cowrie_user', 'cowrie_daily_stale', 'DELETE') FROM unnest(ARRAY['cowrie_daily','cowrie_daily_stale']) t")"
+
           echo "--- starting API ---"
-          node index.js & pid=$!
+          # The daily refresh runs every second here instead of every ten
+          # minutes, so the assertions on it do not have to wait.
+          DAILY_REFRESH_DELAY_MS=200 DAILY_REFRESH_MS=1000 node index.js & pid=$!
           trap 'kill $pid 2>/dev/null || true' EXIT
           for _ in $(seq 1 30); do
             curl -fsS "$API/health" >/dev/null 2>&1 && break
@@ -251,7 +287,8 @@ jobs:
             "$PUB/creds/anatomy" \
             "$PUB/origins/concentration" \
             "$PUB/clients" \
-            "$PUB/tunnels" ; do
+            "$PUB/tunnels" \
+            "$PUB/history" ; do
             assert "200 ${path#"$API/"}" "200" "$(status "$path")"
           done
 
@@ -848,6 +885,44 @@ jobs:
             "$(jq_get "$PUB/clients?days=365" '[.hassh[].hassh] | index("06046964c022c6407d15a27b12a6a4fb") != null')"
           assert "tunnels groups by destination" "smtp.example.com:25" \
             "$(jq_get "$PUB/tunnels?days=365" '.hosts[0] | "\(.dst_host):\(.dst_port)"')"
+
+          echo "--- history (migration 017) ---"
+          day_of() { jq_get "$PUB/history" "[.days[] | select(.day == \"$1\")][0] | $2"; }
+          # wait_for <day> <events>: polls until the refresh has caught up.
+          wait_for() {
+            for _ in $(seq 1 20); do
+              [ "$(day_of "$1" .events)" = "$2" ] && break
+              sleep 0.5
+            done
+            day_of "$1" .events
+          }
+          assert "history has every day since the first event" "7" "$(jq_get "$PUB/history" '.days | length')"
+          assert "an outage day is null, not zero" "empty|null" "$(day_of "$(day 5)" '"\(.state)|\(.events)"')"
+          assert "a day with data keeps its real zeros" "counted|0" "$(day_of "$(day 6)" '"\(.state)|\(.logins)"')"
+          assert "today is counted without a backfill" "true" "$(day_of "$(day 0)" '.events > 0')"
+          assert "the summary names its denominator" "6" "$(jq_get "$PUB/history" '.summary.days')"
+          assert "the longest gap is a real one" "true" "$(jq_get "$PUB/history" '.summary.longestGap.days >= 1')"
+
+          # The forwarder replaying an outage: events for a day that was counted
+          # long ago. Older than the days the refresh looks at by itself, so
+          # only the mark ingest leaves can bring it back.
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -H "Authorization: Bearer $INGEST_API_KEY" \
+            -d "{\"events\":[
+                  {\"src_ip\":\"198.51.100.202\",\"session_id\":\"ci-d4\",\"timestamp\":\"$(day 5)T10:00:00.000Z\"},
+                  {\"src_ip\":\"198.51.100.203\",\"session_id\":\"ci-d5\",\"timestamp\":\"$(day 5)T11:00:00.000Z\"}
+                ]}" "$API/api/cowrie/events" >/dev/null
+          assert "a late delivery fills in the old day" "2" "$(wait_for "$(day 5)" 2)"
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -H "Authorization: Bearer $INGEST_API_KEY" \
+            -d "{\"events\":[{\"src_ip\":\"198.51.100.202\",\"session_id\":\"ci-d4\",\"timestamp\":\"$(day 5)T12:00:00.000Z\"}]}" \
+            "$API/api/cowrie/events" >/dev/null
+          assert "and a second one corrects it again" "3" "$(wait_for "$(day 5)" 3)"
+          assert "distinct counts are recounted, not added up" "2" "$(day_of "$(day 5)" .uniqueIps)"
+          assert "no mark is left behind" "0" \
+            "$("${PSQL[@]}" -qtA -c 'SELECT count(*) FROM cowrie_daily_stale')"
+          assert "every count agrees with the events table" "0" \
+            "$("${PSQL[@]}" -qtA -c "SELECT count(*) FROM cowrie_daily d WHERE d.day < (now() AT TIME ZONE 'UTC')::date AND d.events <> (SELECT count(*) FROM cowrie_events e WHERE (e.\"timestamp\" AT TIME ZONE 'UTC')::date = d.day)")"
 
           exit $fail
 

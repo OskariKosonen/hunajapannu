@@ -13,6 +13,7 @@ const { classifyCommand } = require('../lib/record-class');
 const { extractIocs } = require('../lib/iocs');
 const { extractPeers } = require('../lib/peers');
 const { scoreCommand } = require('../lib/honeypot-probe');
+const { staleDays } = require('../lib/daily');
 
 module.exports = function registerIngestRoutes(app) {
   // ============================================================================
@@ -199,6 +200,20 @@ module.exports = function registerIngestRoutes(app) {
            VALUES ${placeholders.join(', ')}`,
           values
         );
+
+        // Late deliveries change days that were already counted (migration
+        // 017). Noted here, in the same transaction, so the mark exists
+        // exactly when the events do; backend/daily.js does the counting.
+        // Live traffic is all today and writes nothing.
+        const days = staleDays(plainEvents.map((ev) => ev.timestamp), Date.now());
+        if (days.length > 0) {
+          await client.query(
+            `INSERT INTO cowrie_daily_stale (day, marked_at)
+             SELECT d, clock_timestamp() FROM unnest($1::date[]) AS d
+             ON CONFLICT (day) DO UPDATE SET marked_at = EXCLUDED.marked_at`,
+            [days]
+          );
+        }
       }
 
       // cowrie_unique_commands rows are created by trg_sync_cowrie_event_aggs
