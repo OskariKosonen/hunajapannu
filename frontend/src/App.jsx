@@ -127,7 +127,7 @@ function Shell() {
                     <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
                       <View ip={ip} session={session} onOpenSession={openSession} />
                       {/* The front page has just answered all of them. */}
-                      {(attacker || page.id !== "overview") && <NextQuestion page={attacker ? WHO : page} />}
+                      {attacker || page.id !== "overview" ? <NextQuestion page={attacker ? WHO : page} /> : <div className="h-20" />}
                     </Suspense>
                   </ErrorBoundary>
                 </div>

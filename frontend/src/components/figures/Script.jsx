@@ -3,7 +3,6 @@ import PageLink from "../ui/PageLink";
 import { useCapturedFile } from "../../hooks/useCapturedFile";
 import { verdictText } from "../../lib/files";
 import { formatNumber } from "../../lib/format";
-import { cx } from "../../lib/cx";
 
 /**
  * A script somebody ran, with a note beside each line that has one. Folded, it
@@ -32,7 +31,7 @@ const Script = ({ step }) => {
       <p>
         {first.startsWith("#!") ? <span className="mono">{first.slice(0, 60)}</span> : `One command of ${formatNumber(lines.length)} ${unit}.`}{" "}
         {foldable && (
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={id} className="link inline-flex min-h-8 items-center">
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={id} className="link ml-2.5 inline-flex min-h-8 items-center">
             {open ? "Show less" : `Show all ${formatNumber(lines.length)} ${unit}`}
           </button>
         )}
@@ -41,16 +40,19 @@ const Script = ({ step }) => {
         {shown.map((l) => (
           <li
             key={l.number}
-            className="grid grid-cols-[2.6rem_minmax(0,1fr)] md:grid-cols-[2.6rem_minmax(0,1.15fr)_minmax(0,1fr)] md:gap-x-7"
+            // The same columns as the steps around it.
+            className="md:grid md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-x-7"
           >
-            <span aria-hidden="true" className="select-none pr-3 text-right text-2xs leading-6 tabular-nums text-fg-subtle">
-              {l.number}
+            <span className="grid grid-cols-[2.1rem_minmax(0,1fr)] gap-x-3">
+              <span aria-hidden="true" className="select-none text-right text-2xs leading-6 tabular-nums text-fg-subtle">
+                {l.number}
+              </span>
+              {/* Folded, the lines have lost what they were indented under. */}
+              <code className="mono whitespace-pre-wrap leading-6 [overflow-wrap:anywhere] [tab-size:2]">
+                {(open ? l.text : l.text.trimStart()) || " "}
+              </code>
             </span>
-            {/* Its own indentation, up to a point: a phone has no room for more. */}
-            <code className="mono whitespace-pre-wrap leading-6 [overflow-wrap:anywhere] [tab-size:2]">{(open ? l.text : l.text.trimStart()) || " "}</code>
-            {l.note && (
-              <span className={cx("col-start-2 pb-1.5 text-sm leading-6 text-fg-muted md:col-start-3 md:pb-0")}>{l.note}</span>
-            )}
+            {l.note && <span className="block pb-1.5 pl-[2.85rem] text-sm leading-6 text-fg-muted md:pb-0 md:pl-0">{l.note}</span>}
           </li>
         ))}
       </ol>

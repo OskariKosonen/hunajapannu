@@ -206,7 +206,14 @@ const YearChart = ({
               {named && (
                 <>
                   <path d={`M${mid} ${base - 10}v${-plotH * 0.38}`} stroke="rgb(var(--line-strong))" />
-                  <text x={mid + 3} y={base - 18 - plotH * 0.38} textAnchor="end" fontSize="13" fill="rgb(var(--fg-subtle))">
+                  <text x={mid + 3} y={base - 18 - plotH * 0.38} textAnchor="end"
+                    fontSize="13"
+                    fill="rgb(var(--fg-muted))"
+                    // It can stand over the bars beside the gap.
+                    stroke="rgb(var(--canvas))"
+                    strokeWidth="5"
+                    paintOrder="stroke"
+                  >
                     no data
                   </text>
                 </>
