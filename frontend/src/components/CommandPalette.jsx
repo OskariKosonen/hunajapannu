@@ -3,7 +3,7 @@ import { useModal } from "../hooks/useModal";
 import { useCatalogue } from "../hooks/useCatalogue";
 import { searchSite } from "../lib/siteSearch";
 import { cx } from "../lib/cx";
-import { GlobeIcon, KeyIcon, SearchIcon, TerminalIcon, XIcon } from "./ui/icons";
+import { SearchIcon, XIcon } from "./ui/icons";
 
 /**
  * Search over the whole site, from the header, Ctrl+K or "/".
@@ -13,7 +13,8 @@ import { GlobeIcon, KeyIcon, SearchIcon, TerminalIcon, XIcon } from "./ui/icons"
  * typing, arrows and Enter all work without leaving it.
  */
 
-const KIND_ICON = { address: GlobeIcon, commands: TerminalIcon, credentials: KeyIcon, technique: TerminalIcon };
+// Shown as typed, because they are looked for as typed.
+const VERBATIM = new Set(["address", "file", "commands", "credentials"]);
 
 const CommandPalette = ({ views, onGo, onClose }) => {
   const { techniques } = useCatalogue();
@@ -38,7 +39,9 @@ const CommandPalette = ({ views, onGo, onClose }) => {
 
   const choose = (item) => {
     onClose();
-    onGo(item.params);
+    // Out of the site in a tab of its own, like every link that leaves it.
+    if (item.href) window.open(item.href, "_blank", "noopener,noreferrer");
+    else onGo(item.params, item.anchor);
   };
 
   const onKeyDown = (e) => {
@@ -61,7 +64,7 @@ const CommandPalette = ({ views, onGo, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/60 sm:px-4 sm:pt-[12vh]"
+      className="fixed inset-0 z-[70] flex items-start justify-center bg-canvas/80 sm:px-4 sm:pt-[12vh]"
       onClick={onClose}
       role="presentation"
     >
@@ -73,7 +76,7 @@ const CommandPalette = ({ views, onGo, onClose }) => {
         onClick={(e) => e.stopPropagation()}
         // Full screen on a phone, where the keyboard takes half of it anyway.
         // dvh so the list ends above the browser's own bars.
-        className="flex h-dvh w-full flex-col bg-surface shadow-2xl sm:h-auto sm:max-h-[70vh] sm:max-w-xl sm:rounded-lg sm:border sm:border-line-strong"
+        className="flex h-dvh w-full flex-col bg-surface-2 sm:h-auto sm:max-h-[70vh] sm:max-w-2xl sm:rounded-md sm:border sm:border-line-strong"
       >
         <div className="flex items-center gap-3 border-b border-line px-4">
           <SearchIcon size={16} className="text-fg-subtle" />
@@ -92,7 +95,7 @@ const CommandPalette = ({ views, onGo, onClose }) => {
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Page, IP, command, password"
+            placeholder="Page, address, command, password, file"
             maxLength={200}
             autoComplete="off"
             autoCorrect="off"
@@ -100,13 +103,13 @@ const CommandPalette = ({ views, onGo, onClose }) => {
             spellCheck="false"
             enterKeyHint="go"
             // 16px: iOS zooms the page into any field with smaller text.
-            className="h-12 min-w-0 flex-1 bg-transparent text-lg text-fg placeholder:text-fg-subtle focus:outline-none"
+            className="h-14 min-w-0 flex-1 bg-transparent text-lg text-fg placeholder:text-fg-subtle focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="-mr-1.5 rounded-md p-1.5 text-fg-muted hover:bg-surface-2 hover:text-fg transition-colors"
+            className="-mr-2.5 flex h-11 w-11 items-center justify-center text-fg-muted hover:text-fg"
           >
             <XIcon size={18} />
           </button>
@@ -121,12 +124,11 @@ const CommandPalette = ({ views, onGo, onClose }) => {
         >
           {groups.map((g) => (
             <div key={g.id} role="group" aria-labelledby={`${baseId}-g-${g.id}`} className="pb-1">
-              <div id={`${baseId}-g-${g.id}`} className="px-2.5 pb-1 pt-2 text-xs text-fg-subtle">
+              <div id={`${baseId}-g-${g.id}`} className="px-3 pb-1 pt-3 text-sm text-fg-subtle">
                 {g.title}
               </div>
               {g.items.map((item) => {
                 const selected = item === items[current];
-                const Icon = item.Icon || KIND_ICON[item.kind];
                 return (
                   <div
                     key={item.id}
@@ -138,21 +140,21 @@ const CommandPalette = ({ views, onGo, onClose }) => {
                     // pointer must not steal the highlight from the arrows.
                     onMouseMove={() => !selected && setActive(items.indexOf(item))}
                     className={cx(
-                      "flex min-h-[2.5rem] cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5 text-base",
-                      selected ? "bg-surface-3 text-fg" : "text-fg-muted"
+                      "flex min-h-11 cursor-pointer items-center gap-4 px-3 py-1.5 text-base",
+                      // Honey on the edge, as on everything the reader has under their hand.
+                      selected ? "bg-surface-3 text-fg shadow-[inset_3px_0_0_rgb(var(--honey))]" : "text-fg-muted"
                     )}
                   >
-                    {Icon && <Icon size={16} className={selected ? "text-accent" : "text-fg-subtle"} />}
                     <span
                       className={cx(
                         "min-w-0 flex-1 truncate",
-                        ["address", "commands", "credentials"].includes(item.kind) && "font-mono text-sm"
+                        VERBATIM.has(item.kind) && "mono"
                       )}
                     >
                       {item.label}
                     </span>
                     {item.detail && (
-                      <span className={cx("shrink-0 text-xs text-fg-subtle", item.kind === "technique" && "font-mono")}>
+                      <span className="max-w-[55%] shrink-0 truncate text-sm text-fg-subtle">
                         {item.detail}
                       </span>
                     )}

@@ -9,6 +9,7 @@ import { API } from "../../lib/api";
 import { formatNumber } from "../../lib/format";
 import { formatDay, formatFullDay, incidentOn } from "../../lib/history";
 import { INCIDENTS } from "../../lib/incidents";
+import { incidentAnchor } from "../../lib/siteSearch";
 
 /**
  * The year chart as the front page shows it: the shape of every day so far,
@@ -55,7 +56,7 @@ const YearFigure = ({ height = 290 }) => {
                 ? "No events are stored."
                 : "Not counted yet."}{" "}
             {incident && (
-              <PageLink to="running" hash={incident.id}>
+              <PageLink to="running" hash={incidentAnchor(incident)}>
                 {incident.number}: {incident.title}
               </PageLink>
             )}

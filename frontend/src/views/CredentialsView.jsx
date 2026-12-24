@@ -32,9 +32,11 @@ const CredentialsView = () => {
         <ErrorBoundary name="What bots guess">
           <PasswordAnatomy data={anatomyApi.raw} loading={anatomyApi.loading} error={anatomyApi.error} />
         </ErrorBoundary>
-        <ErrorBoundary name="Password check">
-          <PasswordCheck endpoint={API.PASSWORD_RANGE} uniqueCredCount={summaryApi.raw?.uniqueCredCount} />
-        </ErrorBoundary>
+        <div id="check">
+          <ErrorBoundary name="Password check">
+            <PasswordCheck endpoint={API.PASSWORD_RANGE} uniqueCredCount={summaryApi.raw?.uniqueCredCount} />
+          </ErrorBoundary>
+        </div>
       </div>
     </div>
   );

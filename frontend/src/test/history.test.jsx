@@ -170,7 +170,9 @@ describe("HistoryView", () => {
 
   it("explains each incident by what the data holds", async () => {
     render(<HistoryView />);
-    expect(await screen.findByText(/No events are stored for 12 to 14 Aug 2026/)).toBeInTheDocument();
+    // The hole is still there in this series, so the page says how it came to be.
+    expect(await screen.findByText(/did not follow rotated files yet\. It does now\./)).toBeInTheDocument();
+    expect(screen.queryByText(/three days were skipped\. They were restored/)).toBeNull();
     expect(screen.getByText(/replayed afterwards from the logs/)).toBeInTheDocument();
   });
 

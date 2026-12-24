@@ -22,6 +22,7 @@ const TechniqueFilter = ({ techniques, counts, value, onChange }) => {
 
   return (
     <div
+      id="techniques"
       role="group"
       aria-label="Filter by ATT&CK technique"
       className="flex gap-1.5 overflow-x-auto hide-native-scrollbar sm:flex-wrap"

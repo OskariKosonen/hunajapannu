@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import App from "../App";
+import { incidentList } from "../lib/incidents";
 import { NAV_PAGES } from "../lib/pages";
+import { PLACES, incidentAnchor } from "../lib/siteSearch";
 
 /**
  * Whole-app wiring. The component tests cover each panel in isolation; this
@@ -53,6 +55,8 @@ function payloadFor(url) {
   if (url.includes("/top-countries")) return [{ country_iso: "CN", total: 7, unique_ips: 3 }];
   if (url.includes("/events-per-hour")) return [{ hour: "2026-08-16T09:00:00.000Z", events: 7 }];
   if (url.includes("/summary")) return { attacks24h: 7, peakEvents: 7, peakHour: "2026-08-16T09:00:00.000Z", malwareSamples: 1, uniqueCommands: 1, uniqueCredCount: 1, uniqueIpPercent: 42, lifetimeEvents: 7682319, lifetimeUniqueIps: 24122, lifetimeCountries: 153, firstEventAt: "2025-11-24T11:17:57.647Z" };
+  if (url.includes("/history")) return { timezone: "UTC", from: null, to: null, summary: null, days: [] };
+  if (url.includes("/status")) return null;
   if (url.includes("/latest")) return [{ timestamp: "2026-08-16T10:00:20Z", src_ip: "1.2.3.4", dest_port: 22, username: null, password: null, command: null, session_id: "abc123", country_iso: "CN", asn: 4134, org: "Chinanet", city: "Beijing" }];
   return [];
 }
@@ -504,6 +508,18 @@ describe("App", () => {
     expect(requested.some((u) => /limit=(3000|1000)/.test(u))).toBe(false);
   });
 
+  describe("the parts of a page that search and links lead to", () => {
+    it.each(["overview", "who", "guess", "inside", "left", "running"])("are all on %s", async (view) => {
+      at(view === "overview" ? "" : `?view=${view}`);
+      render(<App />);
+      const anchors = PLACES.filter((p) => p.view === view && p.anchor).map((p) => p.anchor);
+      if (view === "running") anchors.push(...incidentList([]).map(incidentAnchor));
+      for (const id of anchors) {
+        await waitFor(() => expect(document.querySelectorAll(`[id="${id}"]`), `#${id} on ${view}`).toHaveLength(1));
+      }
+    });
+  });
+
   describe("document structure", () => {
     it("starts with a skip link to the one main landmark", () => {
       const { container } = render(<App />);
@@ -523,15 +539,12 @@ describe("App", () => {
     });
   });
 
-  describe("phase 3 and 5 panels", () => {
+  describe("the machinery behind the attacks", () => {
     beforeEach(() => { window.history.replaceState(null, "", "/?view=who"); });
 
-    it("shows the attack tools and leaves out an empty relay panel", async () => {
+    it("shows the attack tools", async () => {
       render(<App />);
       expect(await screen.findByText(/one tool, many machines/)).toBeInTheDocument();
-      // No relay attempts in the window: the panel stands down rather than
-      // fill half the row with an empty state.
-      await waitFor(() => expect(screen.queryByRole("heading", { name: "Relay attempts" })).toBeNull());
     });
 
     it("shows the persistent peers with their recurrence", async () => {
@@ -550,6 +563,7 @@ describe("App", () => {
     });
 
     it("shows a probe score alongside the rules that produced it", async () => {
+      window.history.replaceState(null, "", "/?view=inside");
       render(<App />);
       expect(await screen.findByText("systemd-detect-virt; dmidecode")).toBeInTheDocument();
       // Scoped by title: a bare "8" also appears in other panels on the page.

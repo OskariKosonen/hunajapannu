@@ -88,6 +88,8 @@ function Shell() {
 
   useEffect(prefetchViews, []);
 
+  // An address has a page to itself, wherever it was typed.
+  const jump = useCallback((params, anchor) => goTo(params.ip ? attackerParams(params) : params, anchor), []);
   const openSession = useCallback((id) => goTo(attackerParams({ session: id })), []);
   const View = attacker ? AttackerPage : VIEWS[page.id];
 
@@ -137,7 +139,7 @@ function Shell() {
               <SiteFooter />
               <FollowBar page={page} />
             </div>
-            {paletteOpen && <CommandPalette views={PAGES} onGo={goTo} onClose={closePalette} />}
+            {paletteOpen && <CommandPalette views={PAGES} onGo={jump} onClose={closePalette} />}
           </PageFocusContext.Provider>
         </ApiStatusContext.Provider>
       </TitleContext.Provider>

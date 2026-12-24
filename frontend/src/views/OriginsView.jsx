@@ -46,9 +46,12 @@ const OriginsView = () => {
       {/* The address check is first on a phone, where a long table would bury
           it, and tops the side column on a wide screen. */}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:items-start">
-        <ErrorBoundary name="Address check">
-          <IpCheck key={checked} value={checked} onCheck={setChecked} className="xl:col-start-2" />
-        </ErrorBoundary>
+        <div id="check" className="xl:col-start-2">
+          <ErrorBoundary name="Address check">
+            <IpCheck key={checked} value={checked} onCheck={setChecked} />
+          </ErrorBoundary>
+        </div>
+        <div id="networks" className="xl:col-start-1 xl:row-span-2 xl:row-start-1">
         <ErrorBoundary name="Attack origins">
           <OriginsPanel
             view={view}
@@ -62,9 +65,9 @@ const OriginsView = () => {
             asnTotal={asnApi.total}
             search={search}
             onSearch={setSearch}
-            className="xl:col-start-1 xl:row-span-2 xl:row-start-1"
           />
         </ErrorBoundary>
+        </div>
         {/* The overview already shows each country's share; this side answers
             the question a defender asks next. */}
         <ErrorBoundary name="Concentration">

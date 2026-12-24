@@ -191,7 +191,7 @@ describe("CommandPalette", () => {
     render(<App />);
     fireEvent.keyDown(document.body, { key: "/" });
     const views = within(screen.getByRole("group", { name: "Go to" })).getAllByRole("option");
-    expect(views.map((o) => o.textContent)).toEqual(PAGES.map((p) => p.label));
+    expect(views.map((o) => o.textContent)).toEqual(PAGES.map((p) => `${p.label}${p.question}`));
 
     expect(highlighted()).toHaveTextContent("Front page");
     fireEvent.keyDown(input(), { key: "ArrowDown" });

@@ -3,6 +3,7 @@ import PageHeading from "../components/ui/PageHeading";
 import Parts from "../components/ui/Parts";
 import Section from "../components/ui/Section";
 import Byline from "../components/layout/Byline";
+import ErrorBoundary from "../components/common/ErrorBoundary";
 import AboutView from "./AboutView";
 import HistoryView from "./HistoryView";
 import StatusView from "./StatusView";
@@ -17,12 +18,16 @@ const RunningPage = () => {
         <Byline name="Built and run by Oskari Kosonen" className="mt-5" />
       </PageHeading>
       <Section tight id="year">
-        <HistoryView />
+        <ErrorBoundary name="Every day">
+          <HistoryView />
+        </ErrorBoundary>
       </Section>
       <Section id="now">
-        <StatusView />
+        <ErrorBoundary name="Status">
+          <StatusView />
+        </ErrorBoundary>
       </Section>
-      <Section id="data">
+      <Section>
         <AboutView />
       </Section>
     </>

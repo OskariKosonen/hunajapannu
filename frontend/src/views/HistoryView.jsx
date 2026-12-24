@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo } from "react";
 import HistoryPanel from "../components/HistoryPanel";
-import IncidentsPanel from "../components/IncidentsPanel";
+import IncidentList from "../components/IncidentList";
 import WeekdayPanel from "../components/WeekdayPanel";
 import { Tile } from "../components/KpiStrip";
 import ErrorBoundary from "../components/common/ErrorBoundary";
@@ -10,8 +10,6 @@ import { API } from "../lib/api";
 import { formatNumber } from "../lib/format";
 import { formatDay, formatSpanOfDays, sliceRange } from "../lib/history";
 import { INCIDENTS } from "../lib/incidents";
-
-const NUMBERED = INCIDENTS.map((incident, i) => ({ ...incident, number: i + 1 }));
 
 const NO_DAYS = [];
 
@@ -28,7 +26,7 @@ const HistoryView = () => {
 
   // Incidents outside the series (a fresh database, say) have nothing to mark.
   const incidents = useMemo(
-    () => (raw ? NUMBERED.filter((i) => days.some((d) => d.day >= i.from && d.day <= i.to)) : NUMBERED),
+    () => (raw ? INCIDENTS.filter((i) => days.some((d) => d.day >= i.from && d.day <= i.to)) : INCIDENTS),
     [raw, days]
   );
 
@@ -92,16 +90,14 @@ const HistoryView = () => {
         />
       </ErrorBoundary>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
-        {incidents.length > 0 && (
-          <ErrorBoundary name="Incidents">
-            <IncidentsPanel incidents={incidents} days={days} onShow={showIncident} />
-          </ErrorBoundary>
-        )}
-        <ErrorBoundary name="By weekday">
-          <WeekdayPanel history={raw} loading={loading} error={error} />
-        </ErrorBoundary>
-      </div>
+      <ErrorBoundary name="By weekday">
+        <WeekdayPanel history={raw} loading={loading} error={error} />
+      </ErrorBoundary>
+      <ErrorBoundary name="Incidents">
+        <div className="pt-10">
+          <IncidentList days={days} onShow={showIncident} />
+        </div>
+      </ErrorBoundary>
     </div>
   );
 };
