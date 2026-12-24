@@ -1,5 +1,7 @@
 import { memo, useState } from "react";
 import Panel from "./ui/Panel";
+import ListFooter from "./ui/ListFooter";
+import { useShowMore } from "../hooks/useShowMore";
 import { CheckIcon, CopyIcon, ExternalIcon } from "./ui/icons";
 
 const BASE = "https://hunajapannu.fi";
@@ -71,18 +73,23 @@ const Row = ({ path, what }) => {
   );
 };
 
-const ApiReferencePanel = () => (
+const ApiReferencePanel = () => {
+  // The first few answer "what is there"; the rest are a reference.
+  const page = useShowMore(ENDPOINTS, { step: 7, searchable: false });
+  return (
   <Panel
     title="Public API"
     description="Everything on this site comes from these endpoints. JSON, no key, rate limited."
+    footer={page.footer && <ListFooter {...page.footer} />}
     flush
   >
     <ul className="divide-y divide-line/70">
-      {ENDPOINTS.map((e) => (
+      {page.shown.map((e) => (
         <Row key={e.path} {...e} />
       ))}
     </ul>
   </Panel>
-);
+  );
+};
 
 export default memo(ApiReferencePanel);

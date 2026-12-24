@@ -3,6 +3,7 @@ import Panel from "../components/ui/Panel";
 import { ErrorNotice, Skeleton, EmptyState } from "../components/ui/states";
 import OverviewHero from "../components/OverviewHero";
 import KpiStrip from "../components/KpiStrip";
+import FindingsPanel from "../components/FindingsPanel";
 import DayPanel from "../components/DayPanel";
 import OriginsShare from "../components/OriginsShare";
 import TechniquesPanel from "../components/TechniquesPanel";
@@ -14,6 +15,7 @@ import { useCatalogue } from "../hooks/useCatalogue";
 import { useApiDown } from "../hooks/useApiStatus";
 import { API, PAGE_SIZE } from "../lib/api";
 import { formatNumber } from "../lib/format";
+import { findingsFrom } from "../lib/findings";
 
 /** A top-5 list; the → in its header opens the full view. */
 const TopList = ({ title, rows, loading, error, errorLabel, label, value, onOpen, openLabel }) => {
@@ -53,8 +55,8 @@ const TopList = ({ title, rows, loading, error, errorLabel, label, value, onOpen
 };
 
 /**
- * The landing view, top to bottom: what this is, the all-time scale, the
- * last day, a session to read, the live feed, and the leaderboards. Panels sit
+ * The landing view, top to bottom: what this is, the all-time scale, what it
+ * adds up to, the last day, a session to read, the live feed, and the leaderboards. Panels sit
  * on a tight 16px grid so a laptop screen shows the first live panels without
  * scrolling and the row below always peeks in.
  */
@@ -72,6 +74,18 @@ const OverviewView = ({ onOpenSession, onNavigate }) => {
   const countriesApi = useApi(buildUrl(API.TOP_COUNTRIES, { limit: PAGE_SIZE.PREVIEW }));
   const credsApi = useApi(buildUrl(API.CREDENTIALS, { limit: PAGE_SIZE.PREVIEW }));
   const commandsApi = useApi(buildUrl(API.COMMANDS, { limit: PAGE_SIZE.PREVIEW }));
+
+  const concentrationApi = useApi(API.CONCENTRATION);
+  const anatomyApi = useApi(API.CREDS_ANATOMY);
+  const clientsApi = useApi(API.CLIENTS);
+  const findings = findingsFrom({
+    concentration: concentrationApi.raw,
+    anatomy: anatomyApi.raw,
+    clients: clientsApi.raw,
+    commands: commandsApi.rows,
+  });
+  // Shown together once all four have answered, so they never shuffle.
+  const findingsLoading = [concentrationApi, anatomyApi, clientsApi, commandsApi].some((a) => a.loading && !a.raw);
 
   const apiDown = useApiDown();
   const summary = summaryApi.raw;
@@ -93,6 +107,14 @@ const OverviewView = ({ onOpenSession, onNavigate }) => {
 
       <ErrorBoundary name="All-time figures">
         <KpiStrip summary={summary} loading={summaryLoading} />
+      </ErrorBoundary>
+
+      <ErrorBoundary name="Findings">
+        <FindingsPanel
+          findings={findingsLoading ? [] : findings}
+          loading={findingsLoading}
+          onNavigate={onNavigate}
+        />
       </ErrorBoundary>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">

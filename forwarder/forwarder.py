@@ -19,9 +19,9 @@ BASE_URL   = os.environ["FWD_BASE_URL"].rstrip("/")
 TOKEN      = os.environ["FWD_TOKEN"]
 BATCH_MAX  = int(os.environ.get("FWD_BATCH_MAX", "100"))
 # nginx in front of the API 413s any body over 1 MB, its default
-# client_max_body_size. A row count alone does not bound that: on 2026-11-13 an
-# attacker pasted the same ~97 KB script into session after session, and eight
-# batches of 1.6-4.3 MB were parked. Every POST is also capped by size.
+# client_max_body_size. A row count alone does not bound that: on 2026-11-13 one
+# attacker sent 260 commands of ~100 kB within two minutes, and eight batches
+# of 1.6-4.3 MB were parked. Every POST is also capped by size.
 BATCH_BYTES = int(os.environ.get("FWD_BATCH_BYTES", str(768 * 1024)))
 FLUSH_SECS = float(os.environ.get("FWD_FLUSH_SECS", "5"))
 DECOY_PORT = int(os.environ.get("FWD_DECOY_PORT", "22"))

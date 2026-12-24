@@ -211,6 +211,15 @@ export function countryName(iso) {
   }
 }
 
+// The countries whose English name takes an article mid-sentence.
+const WITH_ARTICLE = new Set(["NL", "US", "GB", "AE", "PH", "DO", "BS", "GM", "MV", "SC", "CF", "KM"]);
+
+/** "the Netherlands", "China": a country's name inside a sentence. */
+export function countryInProse(iso) {
+  const name = countryName(iso);
+  return iso && WITH_ARTICLE.has(iso.toUpperCase()) && !/^the /i.test(name) ? `the ${name}` : name;
+}
+
 /** "Beijing · CN" for an event or session row. */
 export function placeLabel(row) {
   return [row?.city, row?.country_iso].filter(Boolean).join(" · ") || "Unknown";

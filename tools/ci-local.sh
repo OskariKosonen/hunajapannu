@@ -20,8 +20,12 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
-CONTAINER=ci-local-pg
-PGPORT_HOST=55432
+# Named and numbered per run: with fixed ones, a second run started by removing
+# the first one's database from under it.
+CONTAINER="ci-local-pg-$$"
+free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+PGPORT_HOST="$(free_port)"
+API_PORT="$(free_port)"
 
 cleanup() {
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -30,7 +34,6 @@ cleanup() {
 trap cleanup EXIT
 
 echo "--- starting postgres 16 ---"
-docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 docker run -d --name "$CONTAINER" \
   -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=cowrie_db \
   -p "$PGPORT_HOST:5432" postgres:16 >/dev/null
@@ -99,5 +102,5 @@ echo "--- running ---"
 cd "$REPO/backend"
 PATH="$WORK/bin:$PATH" \
 PGHOST=localhost PGPORT="$PGPORT_HOST" PGUSER=postgres PGPASSWORD=postgres \
-PGDATABASE=cowrie_db INGEST_API_KEY=ci-test-key PORT=3999 \
+PGDATABASE=cowrie_db INGEST_API_KEY=ci-test-key PORT="$API_PORT" \
   bash "$WORK/boot.sh"

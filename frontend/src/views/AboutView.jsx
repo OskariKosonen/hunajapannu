@@ -6,6 +6,7 @@ import ErrorBoundary from "../components/common/ErrorBoundary";
 import { ExternalIcon } from "../components/ui/icons";
 import { API } from "../lib/api";
 import topologySvg from "../assets/topology.svg";
+import { formatLongDate } from "../lib/format";
 
 /**
  * How the project is built, how it ships, and what has gone wrong.
@@ -39,24 +40,61 @@ const SHIPPING = [
   "If the health check fails after a deploy, the code is rolled back automatically.",
   "Migrations are checksummed and applied once. Editing one that has already run fails the deploy.",
   "`/health` reports the age of the newest event and the clock skew between the Pi and the server. A scheduled workflow polls it, because the likely failure is everything running but no data arriving.",
+  "The database is copied to the Raspberry Pi every night. A copy replaces the oldest one only after its checksum matches.",
+  "The nginx, PostgreSQL and backup configuration is versioned in the repository with everything else.",
 ];
 
+const COMMIT = "https://github.com/OskariKosonen/hunajapannu/commit/";
+
+// Newest first. Every date and figure is in the linked commit.
 const INCIDENTS = [
   {
-    title: "Ingestion silently stopped for four days",
-    text: "Every service looked healthy, but Cloudflare had started returning 403 to the default Python-urllib User-Agent. Fixed the header, then added the data-age health check and the watchdog so it cannot go unnoticed again.",
+    date: "2026-11-13",
+    title: "291 events stuck behind a size limit",
+    lost: "Nothing lost, six weeks late",
+    text: "One attacker sent 260 commands of 100 kB each within two minutes. Batches were limited by row count, so eight of them grew past the 1 MB that nginx accepts and were set aside.",
+    change: "Batches are now limited by size as well, and the replay splits the ones already set aside.",
+    commit: "b357806",
   },
   {
-    title: "Twelve hours down because of one long command",
-    text: "An attacker sent a 4,792-byte command. The table was indexed on the command text and PostgreSQL btree entries max out around 2.7 kB, so the insert failed, the whole batch rolled back, and the forwarder retried it every minute. The table is now keyed on `sha256(command)`.",
+    date: "2026-10-22",
+    title: "A full disk stopped the database for twelve days",
+    lost: "Missing days restored from the Pi's own logs",
+    text: "The CI runner updated itself on a disk that was already low. PostgreSQL stopped, its one restart failed and nothing tried again. The alert opened an issue, then every later run passed because the issue was already open.",
+    change: "PostgreSQL restarts itself, old runner files are removed daily, the disk alert leaves days instead of an hour, and an open incident now reminds once a day.",
+    commit: "8128102",
   },
   {
-    title: "Green deploy over a failed migration",
-    text: "The deploy script ended with `|| echo \"(skipped/failed)\"`, so a failed migration still reported success and an endpoint served an empty table for days. Migrations now fail the deploy and restore the previous revision.",
-  },
-  {
+    date: "2026-09-22",
     title: "A migration filled the disk",
-    text: "Updating 1.6M rows in one migration took PostgreSQL down at 100% disk. Every UPDATE writes a new row version, and two partial indexes on the column blocked HOT updates. Dropping those indexes during the migration took the extra disk use from 176 MB per 75k rows to zero.",
+    lost: "API down until the database was started by hand",
+    text: "Updating 1.6M rows in one migration took PostgreSQL to 100% disk. Every UPDATE writes a new row version, and two partial indexes on the column blocked HOT updates.",
+    change: "Large rewrites moved out of the deploy, and dropping those indexes first took the extra disk use from 176 MB per 75k rows to zero. Free space is now monitored.",
+    commit: "df68a20",
+  },
+  {
+    date: "2026-09-06",
+    title: "Twelve hours down because of one long command",
+    lost: "Events delayed, then delivered",
+    text: "An attacker sent a 4,792-byte command. The table was indexed on the command text and a PostgreSQL btree entry stops at about 2.7 kB, so the insert failed, the whole batch rolled back, and the forwarder retried it every minute.",
+    change: "The table is keyed on `sha256(command)`, which has no length limit.",
+    commit: "c32a67b",
+  },
+  {
+    date: "2026-08-12",
+    title: "A green deploy over a failed migration",
+    lost: "One endpoint served an empty table for days",
+    text: "The deploy script ended with `|| echo \"(skipped/failed)\"`, so a migration that failed still reported success.",
+    change: "A failed migration fails the deploy and restores the previous revision. CI checks what the API returns, not only that it answers.",
+    commit: "3223ff8",
+  },
+  {
+    date: "2026-08-11",
+    title: "Ingestion silently stopped for four days",
+    lost: "Every service looked healthy",
+    text: "Cloudflare had started returning 403 to the default Python-urllib User-Agent, so every batch was refused before it reached the API.",
+    change: "Fixed the header, then added a health check on the age of the newest event and a watchdog that polls it.",
+    commit: "8a4cbdc",
   },
 ];
 
@@ -106,28 +144,42 @@ const AboutView = () => (
       </p>
     </Panel>
 
-    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-      <Panel title="Incidents" description="Things that broke in production, and what changed afterwards.">
-        <ol className="space-y-4">
-          {INCIDENTS.map((i) => (
-            <li key={i.title}>
-              <div className="text-sm font-medium text-fg">{i.title}</div>
-              <p className="mt-0.5 text-sm leading-relaxed text-fg-muted"><Prose text={i.text} /></p>
-            </li>
-          ))}
-        </ol>
-      </Panel>
-      <Panel title="Shipping and monitoring">
-        <ul className="space-y-3">
-          {SHIPPING.map((t) => (
-            <li key={t} className="flex gap-3 text-sm leading-relaxed text-fg-muted">
-              <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-fg-subtle" aria-hidden="true" />
-              <span><Prose text={t} /></span>
-            </li>
-          ))}
-        </ul>
-      </Panel>
-    </div>
+    <Panel title="Incidents" description="Things that broke in production, and what changed afterwards." flush>
+      <ol className="divide-y divide-line/70">
+        {INCIDENTS.map((i) => (
+          <li key={i.date} className="grid gap-x-8 gap-y-2 px-4 py-4 sm:px-5 lg:grid-cols-[13rem_minmax(0,1fr)]">
+            <div className="text-sm">
+              <time dateTime={i.date} className="font-medium tabular-nums text-fg">
+                {formatLongDate(i.date)}
+              </time>
+              <div className="mt-0.5 text-fg-subtle">{i.lost}</div>
+            </div>
+            <div className="max-w-3xl text-sm leading-relaxed text-fg-muted">
+              <h3 className="font-medium text-fg">{i.title}</h3>
+              <p className="mt-0.5"><Prose text={i.text} /></p>
+              <p className="mt-1.5">
+                <span className="text-fg">Since then: </span>
+                <Prose text={i.change} />{" "}
+                <a className={LINK} href={COMMIT + i.commit} target="_blank" rel="noreferrer" aria-label={`Commit ${i.commit} on GitHub`}>
+                  <span className="font-mono text-xs">{i.commit}</span>
+                </a>
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Panel>
+
+    <Panel title="Shipping and monitoring">
+      <ul className="grid gap-x-8 gap-y-3 md:grid-cols-2">
+        {SHIPPING.map((t) => (
+          <li key={t} className="flex gap-3 text-sm leading-relaxed text-fg-muted">
+            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-fg-subtle" aria-hidden="true" />
+            <span><Prose text={t} /></span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
 
     <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       <ErrorBoundary name="Export indicators">
