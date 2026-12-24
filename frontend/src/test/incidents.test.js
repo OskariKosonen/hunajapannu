@@ -28,7 +28,6 @@ describe("INCIDENTS", () => {
       expect(commitUrl(i.commit), i.id).toMatch(/\/commit\/[0-9a-f]{7}$/);
       expect(i.happened && i.changed && i.title && i.outcome, i.id).toBeTruthy();
       expect(i.to >= i.from, i.id).toBe(true);
-      expect(i.text, i.id).not.toContain("`");
     }
     expect(PIPELINE_STEPS.flatMap((s) => incidentsAtStep(s.id))).toHaveLength(INCIDENTS.length);
   });
@@ -87,5 +86,5 @@ it("proseParts marks code and loses nothing", () => {
     { text: "sha256(command)", code: true },
     { text: ", which", code: false },
   ]);
-  for (const i of INCIDENTS) expect(proseParts(i.happened).map((p) => p.text).join("")).toBe(i.text);
+  for (const i of INCIDENTS) expect(proseParts(i.happened).map((p) => p.text).join("")).toBe(i.happened.replaceAll("`", ""));
 });

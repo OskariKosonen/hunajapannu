@@ -7,7 +7,7 @@ import { coverage, runsOf } from "./history";
  * Exports
  *   INCIDENTS              oldest first, `number` 1, 2, 3… in date order
  *     { id, number, from, to, step, title, outcome, happened, changed, commit,
- *       ifMissing?, ifComplete?, text }
+ *       ifMissing?, ifComplete? }
  *     from/to    UTC days, like the chart; the same day twice for one day
  *     step       a PIPELINE_STEPS id: where it happened
  *     happened, changed, outcome   prose; `backticks` mark code, see proseParts
@@ -132,8 +132,6 @@ const RECORDS = [
 export const INCIDENTS = RECORDS.map((r, i) => ({
   ...r,
   number: i + 1,
-  // For the panel that prints one plain paragraph and knows no backticks.
-  text: r.happened.replaceAll("`", ""),
 }));
 
 const gapEntry = (from, to) => {
