@@ -14,7 +14,7 @@ const GROUPS = [
     items: [
       [
         "Tested against a real database",
-        "A push to main runs 272 integration checks against PostgreSQL 16 on GitHub's machines. Nothing is deployed until they pass.",
+        "A push to main runs 283 integration checks against PostgreSQL 16 on GitHub's machines. Nothing is deployed until they pass.",
       ],
       [
         "Each migration runs once",
