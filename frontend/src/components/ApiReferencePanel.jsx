@@ -10,6 +10,10 @@ const ENDPOINTS = [
   { path: "/api/public/cowrie/latest?limit=20", what: "Newest events, up to 200." },
   { path: "/api/public/cowrie/events-per-hour?hours=24", what: "Hourly event counts." },
   { path: "/api/public/cowrie/commands?limit=50&tag=T1105", what: "Command leaderboard; search, tag filter." },
+  {
+    path: "/api/public/cowrie/commands/lookup?sha256=f25297859cf0a70af5c053a5464a5fa647a35ceee1d91397331903846d79ffc1",
+    what: "How often one command was run, by its SHA-256.",
+  },
   { path: "/api/public/cowrie/creds?limit=50", what: "Credential pairs tried, by attempts." },
   { path: "/api/public/cowrie/creds/anatomy", what: "Every attempt by password shape and length." },
   { path: "/api/public/cowrie/files?limit=50", what: "Captured samples with VirusTotal verdicts." },

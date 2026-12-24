@@ -10,6 +10,7 @@ import CredentialsView from "./views/CredentialsView";
 import MalwareView from "./views/MalwareView";
 import OriginsView from "./views/OriginsView";
 import BotnetView from "./views/BotnetView";
+import TryView from "./views/TryView";
 import AboutView from "./views/AboutView";
 import { useApi, buildUrl, useMediaQuery, RefreshTickContext } from "./hooks/useApi";
 import { cx } from "./lib/cx";
@@ -21,6 +22,7 @@ import {
   InfoIcon,
   KeyIcon,
   NetworkIcon,
+  PointerIcon,
   TerminalIcon,
 } from "./components/ui/icons";
 import { useUrlState } from "./hooks/useUrlState";
@@ -50,6 +52,7 @@ const TABS = [
   { id: "malware", label: "Malware", group: "dashboard", Icon: BugIcon, Component: MalwareView },
   { id: "origins", label: "Origins", group: "dashboard", Icon: GlobeIcon, Component: OriginsView },
   { id: "botnet", label: "Botnet", group: "dashboard", Icon: NetworkIcon, Component: BotnetView },
+  { id: "try", label: "Try it", group: "dashboard", Icon: PointerIcon, Component: TryView },
   { id: "about", label: "About", group: "project", Icon: InfoIcon, Component: AboutView },
 ];
 // Links to views that were renamed keep working.
