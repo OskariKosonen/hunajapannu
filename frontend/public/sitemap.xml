@@ -6,30 +6,21 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://hunajapannu.fi/?view=history</loc>
+    <loc>https://hunajapannu.fi/?view=who</loc>
   </url>
   <url>
-    <loc>https://hunajapannu.fi/?view=commands</loc>
+    <loc>https://hunajapannu.fi/?view=guess</loc>
   </url>
   <url>
-    <loc>https://hunajapannu.fi/?view=credentials</loc>
+    <loc>https://hunajapannu.fi/?view=inside</loc>
   </url>
   <url>
-    <loc>https://hunajapannu.fi/?view=malware</loc>
+    <loc>https://hunajapannu.fi/?view=left</loc>
   </url>
   <url>
-    <loc>https://hunajapannu.fi/?view=origins</loc>
-  </url>
-  <url>
-    <loc>https://hunajapannu.fi/?view=botnet</loc>
+    <loc>https://hunajapannu.fi/?view=running</loc>
   </url>
   <url>
     <loc>https://hunajapannu.fi/?view=try</loc>
-  </url>
-  <url>
-    <loc>https://hunajapannu.fi/?view=status</loc>
-  </url>
-  <url>
-    <loc>https://hunajapannu.fi/?view=about</loc>
   </url>
 </urlset>

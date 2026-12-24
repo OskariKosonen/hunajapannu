@@ -4,7 +4,7 @@
 # second, which is why the served file has two "User-agent: *" groups —
 # crawlers merge rules across matching groups, so the effect is additive.
 #
-# Everything below is additive to that: the dashboard is public and
+# Everything below is additive to that: the site is public and
 # indexable, the API is not worth crawling (JSON, changes every two minutes,
 # rate limited), and the sitemap lives here.
 User-agent: *
