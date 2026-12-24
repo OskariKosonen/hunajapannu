@@ -228,7 +228,7 @@ const COMMAND_COLUMNS = [
 /** Its most used logins and commands, when there are more than its visits show. */
 const Habits = ({ p }) => (
   <>
-    {p.top_commands.length > 0 && p.sessions > 1 && (
+    {p.sessions > 1 && p.top_commands.some((c) => c.total > 1) && (
       <Section
         id="commands"
         title="The commands it ran most"
@@ -261,13 +261,14 @@ const Habits = ({ p }) => (
 const Trace = ({ name, mono = true, children, link }) => (
   <li className="grid gap-x-10 gap-y-1 border-t border-line py-5 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_auto]">
     <span className={`text-lg [overflow-wrap:anywhere] ${mono ? "mono" : ""}`}>{name}</span>
-    <p className="max-w-[40em] text-fg-muted">{children}</p>
+    <p className="max-w-[40em] text-fg-muted md:min-h-[50px]">{children}</p>
     <span>{link}</span>
   </li>
 );
 
 const hostOf = (url) => url.match(/^[a-z]+:\/\/(?:[^/@]*@)?(\[[^\]]+\]|[^/:?#]+)/i)?.[1] ?? null;
-const fileOf = (url) => url.replace(/^[a-z]+:\/\/[^/]*/i, "").split(/[?#]/)[0].split("/").filter(Boolean).pop() ?? null;
+// Nothing for an address that ends in a slash: that names a folder.
+const fileOf = (url) => url.replace(/^[a-z]+:\/\/[^/]*/i, "").split(/[?#]/)[0].split("/").pop() || null;
 
 const spanText = (from, to) => (formatDate(from) === formatDate(to) ? `on ${formatDate(from)}` : `from ${formatDate(from)} to ${formatDate(to)}`);
 

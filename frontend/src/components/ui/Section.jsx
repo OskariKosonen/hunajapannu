@@ -10,15 +10,25 @@ import { cx } from "../../lib/cx";
  *
  * @param {string} [id]               Anchor, for links and the aliases in lib/pages.js.
  * @param {React.ReactNode} [lede]    One or two sentences under the heading.
+ * @param {[number, number]} [minLines]  Height to hold for the heading, in lines
+ *   on a phone and on a desktop, when it waits for figures and is in view.
  * @param {boolean} [tight]           For the first part under a page's figure.
  */
-const Section = ({ id, question, title, lede, tight = false, className = "", children }) => {
+const LINES = { 1: "min-h-[1.12em]", 2: "min-h-[2.24em]", 3: "min-h-[3.36em]", 4: "min-h-[4.48em]" };
+const LINES_MD = { 1: "md:min-h-[1.12em]", 2: "md:min-h-[2.24em]", 3: "md:min-h-[3.36em]", 4: "md:min-h-[4.48em]" };
+
+const Section = ({ id, question, title, lede, minLines, tight = false, className = "", children }) => {
   const headingId = id && title ? `${id}-title` : undefined;
   return (
     <section id={id} aria-labelledby={headingId} className={cx(tight ? "mt-[clamp(56px,6vw,88px)]" : "mt-section", className)}>
       {question && <p className="text-question font-medium text-honey">{question}</p>}
       {title && (
-        <h2 id={headingId} className={cx("max-w-[21em] text-h2 font-medium", question && "mt-[0.3em]")}>
+        <h2 id={headingId} className={cx(
+            "max-w-[21em] text-h2 font-medium",
+            question && "mt-[0.3em]",
+            minLines && LINES[minLines[0]],
+            minLines && LINES_MD[minLines[1]]
+          )}>
           {title}
         </h2>
       )}

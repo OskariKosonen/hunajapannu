@@ -3,7 +3,7 @@ import PickLink from "../ui/PickLink";
 import Readout from "../ui/Readout";
 import { ErrorNotice } from "../ui/states";
 import { useApi, buildUrl } from "../../hooks/useApi";
-import { usePick } from "../../hooks/usePick";
+import { usePick, usePickFact } from "../../hooks/usePick";
 import { API } from "../../lib/api";
 import { credPick } from "../../lib/picks";
 import { formatNumber } from "../../lib/format";
@@ -21,7 +21,9 @@ const PairCloud = ({ count = 26 }) => {
   const { pick, isPicked } = usePick();
   const [hovered, setHovered] = useState(null);
   const following = pick?.kind === "cred";
-  const shown = hovered ?? api.rows.find((r) => isPicked(credPick(r.username, r.password)));
+  const followed = following ? api.rows.find((r) => isPicked(credPick(r.username, r.password))) : undefined;
+  const shown = hovered ?? followed;
+  usePickFact("pairs", followed ? `Tried ${formatNumber(followed.total)} times from ${formatNumber(followed.unique_ips)} addresses.` : "");
 
   if (api.error && api.rows.length === 0) {
     return <ErrorNotice onRetry={api.refetch}>Could not load the logins: {api.error}</ErrorNotice>;

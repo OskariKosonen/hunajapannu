@@ -19,7 +19,8 @@ const Script = ({ step }) => {
   const id = useId();
   const file = useCapturedFile(text);
 
-  const telling = lines.filter((l) => l.key);
+  // Each thing it does once, however many times it does it.
+  const telling = lines.filter((l, i) => l.key && lines.findIndex((m) => m.key && m.note === l.note) === i);
   // Nothing in it understood well enough to pick lines by: show how it starts.
   const folded = (telling.length > 0 ? telling : lines.filter((l) => l.text.trim())).slice(0, FOLDED);
   const shown = open ? lines : folded;

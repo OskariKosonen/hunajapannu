@@ -135,8 +135,10 @@ function Shell() {
                 </div>
               </main>
 
-              {/* Outside <main>: a footer is a sibling landmark, not page content. */}
-              <SiteFooter />
+              {/* Outside <main>: a footer is a sibling landmark, not page content.
+                  A new one with every page: kept, it would be the one thing on
+                  screen that jumps when a short page gives way to a long one. */}
+              <SiteFooter key={key} />
               <FollowBar page={page} />
             </div>
             {paletteOpen && <CommandPalette views={PAGES} onGo={jump} onClose={closePalette} />}

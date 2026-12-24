@@ -137,12 +137,12 @@ const Files = () => {
   );
 };
 
-const RightNow = ({ api, answer }) => {
+const RightNow = ({ api, answer, waiting }) => {
   const trendApi = useApi(API.TRENDS);
   const [feed, setFeed] = useUrlState("feed");
   const open = feed === "all";
   return (
-    <Section id="now" question={QUESTIONS.now} title={answer.text}>
+    <Section id="now" question={QUESTIONS.now} title={waiting ? "\u00a0" : answer.text} minLines={[2, 1]}>
       <div className="mt-[clamp(24px,2.6vw,38px)] grid grid-cols-1 gap-x-[clamp(48px,7vw,112px)] gap-y-10 nav:grid-cols-2">
         <div>
           {trendApi.error && trendApi.rows.length === 0 ? (
@@ -153,12 +153,12 @@ const RightNow = ({ api, answer }) => {
         </div>
         <Feed api={api} />
       </div>
-      <Button className="mt-8" aria-expanded={open} aria-controls="events" onClick={() => setFeed(open ? "" : "all")}>
+      <Button className="mt-8 !whitespace-normal text-left" aria-expanded={open} aria-controls="events" onClick={() => setFeed(open ? "" : "all")}>
         {open ? "Hide the single events" : `Show the latest ${formatNumber(api.rows.length || PAGE_SIZE.EVENTS)} events one by one`}
       </Button>
       <div id="events" className="mt-6">
         {open && (
-          <Suspense fallback={<Skeleton rows={25} />}>
+          <Suspense fallback={<Skeleton rows={25} rowClassName="h-[72px]" />}>
             <EventList api={api} />
           </Suspense>
         )}
@@ -239,7 +239,7 @@ const HomePage = () => {
       </ErrorBoundary>
 
       <ErrorBoundary name="Right now">
-        <RightNow api={eventsApi} answer={answers.now} />
+        <RightNow api={eventsApi} answer={answers.now} waiting={summaryApi.loading && !summaryApi.raw} />
       </ErrorBoundary>
     </>
   );

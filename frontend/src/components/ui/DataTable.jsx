@@ -45,6 +45,7 @@ import { EmptyState, ErrorNotice, Skeleton } from "./states";
  * @param {(row) => React.ReactNode} [renderDetail]  A full-width line under a row, or null.
  * @param {number} [skeletonRows]  Rows to hold the height of while loading: as
  *   many as will arrive, or whatever comes next is shoved off the screen.
+ * @param {string} [skeletonRowClass]  Their height, when a row has two lines.
  */
 const DataTable = ({
   columns,
@@ -62,6 +63,7 @@ const DataTable = ({
   renderDetail,
   rowClassName,
   skeletonRows = 6,
+  skeletonRowClass = "h-[76px] md:h-12",
   className = "",
 }) => {
   const isPhone = useMediaQuery("(max-width: 767px)");
@@ -75,7 +77,7 @@ const DataTable = ({
             {errorLabel}: {error}
           </ErrorNotice>
         ) : loading ? (
-          <Skeleton rows={skeletonRows} rowClassName="h-[76px] md:h-12" />
+          <Skeleton rows={skeletonRows} rowClassName={skeletonRowClass} />
         ) : (
           <EmptyState title={emptyTitle} hint={emptyHint} />
         )}

@@ -13,17 +13,17 @@ import { networkName } from "../lib/networks";
  * @param {{ rows, loading, error, refetch }} api  useApi() of /latest
  * @param {number} [limit]  Attackers to show.
  */
-const Feed = ({ api, limit = 5 }) => {
+const Feed = ({ api, limit = 3 }) => {
   const { groups, window } = useMemo(() => groupFeed(api.rows, { limit: PAGE_SIZE.EVENTS }), [api.rows]);
 
   if (groups.length === 0) {
     if (api.error) return <ErrorNotice onRetry={api.refetch}>Could not load the newest events: {api.error}</ErrorNotice>;
-    if (api.loading) return <Skeleton rows={3} rowClassName="h-[118px]" />;
+    if (api.loading) return <Skeleton rows={3} rowClassName="h-[144px] nav:h-[118px]" />;
     return <EmptyState title="No events yet." hint="The first usually comes within minutes." />;
   }
   return (
     // Held at three entries: how many there are changes with every refresh.
-    <div className="nav:min-h-[22rem]">
+    <div className="min-h-[27rem] nav:min-h-[22rem]">
       <ol className="divide-y divide-line">
         {groups.slice(0, limit).map((g) => (
           <li key={g.key} className="grid grid-cols-[4.6rem_minmax(0,1fr)] gap-x-4 py-4 first:pt-0">

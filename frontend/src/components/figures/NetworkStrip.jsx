@@ -1,7 +1,7 @@
 import { memo, useState } from "react";
 import Readout from "../ui/Readout";
 import PickLink from "../ui/PickLink";
-import { usePick } from "../../hooks/usePick";
+import { usePick, usePickFact } from "../../hooks/usePick";
 import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
 import { pickKey } from "../../lib/picks";
 import { networkName, shortNetworkName } from "../../lib/networks";
@@ -47,8 +47,13 @@ const NetworkStrip = ({ concentration, networks }) => {
   // Half is only drawn as half when every network in it is here to draw.
   const complete = half > 0 && leading.length === half;
   const share = leading.reduce((s, n) => s + Number(n.total), 0) / events;
-  const followed = pick?.kind === "asn" && blocks.some((n) => isPicked(pickKey("asn", n.asn)));
-  const shown = blocks.find((n) => n.asn === hovered) ?? (followed ? blocks.find((n) => n.asn === pick.value) : null);
+  const followed = pick?.kind === "asn" ? blocks.find((n) => n.asn === pick.value) : undefined;
+  const shown = blocks.find((n) => n.asn === hovered) ?? followed;
+  usePickFact(
+    "strip",
+    followed ? `${formatNumber(followed.total)} events from ${formatNumber(followed.unique_ips)} addresses.` : "",
+    { label: followed ? networkName(followed.org) : undefined }
+  );
 
   return (
     <div>

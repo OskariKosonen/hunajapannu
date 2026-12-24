@@ -2,36 +2,8 @@ import { describe, it, expect } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import WorldMap from "../components/WorldMap";
 import world from "../assets/world.json";
-import { clientFinding, commandFinding, concentrationFinding, findingsFrom, passwordFinding } from "../lib/findings";
 import { countryInProse } from "../lib/format";
 
-const text = (f) => f.parts.map((p) => p.strong ?? p).join("");
-
-describe("findings", () => {
-  it("reads as a sentence with its denominator", () => {
-    expect(text(concentrationFinding({ networks: 4151, thresholds: [{ share: 0.5, networks: 9 }] }))).toBe(
-      "9 of 4,151 networks sent half of all attacks."
-    );
-    expect(text(passwordFinding({ attempts: 1948631, kinds: { same: 348380 } }))).toMatch(/^18% of login attempts/);
-    expect(text(commandFinding([{ command: "uname -s -v -n -r -m", total: "358893" }]))).toMatch(/^358,893 times, a bot/);
-  });
-
-  it("picks the client fingerprint seen from the most addresses, whatever the order", () => {
-    const f = clientFinding({ days: 30, hassh: [{ ips: 40, countries: 9 }, { ips: 693, countries: 80 }] });
-    expect(text(f)).toBe("693 addresses in 80 countries used an identical SSH client in the past 30 days.");
-  });
-
-  it("says nothing when the numbers are missing or too small to mean anything", () => {
-    expect(findingsFrom({})).toEqual([]);
-    expect(concentrationFinding({ networks: 1, thresholds: [{ share: 0.5, networks: 1 }] })).toBeNull();
-    expect(passwordFinding({ attempts: 4, kinds: { same: 1 } })).toBeNull();
-    expect(clientFinding({ days: 30, hassh: [] })).toBeNull();
-  });
-
-  it("does not describe some other command as uname", () => {
-    expect(commandFinding([{ command: "cat /proc/uptime", total: 50000 }])).toBeNull();
-  });
-});
 
 describe("WorldMap", () => {
   const countries = [

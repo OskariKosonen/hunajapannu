@@ -44,8 +44,9 @@ export function useRoute() {
 
   // Where to stand on the new page. A link starts at its top or at the part it
   // names; Back, and a reload, return to where the reader was.
+  // Before the browser paints: a frame at the wrong place reads as a jump.
   const first = useRef(true);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const loading = first.current;
     first.current = false;
     const move = movedBy();

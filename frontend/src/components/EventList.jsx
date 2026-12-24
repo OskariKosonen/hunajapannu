@@ -105,6 +105,7 @@ const EventList = ({ api }) => {
         emptyTitle={kind === "all" ? "No events yet." : "None of the newest events are of this kind."}
         open={openVisit}
         skeletonRows={25}
+        skeletonRowClass="h-[72px]"
         className="mt-2"
       />
       {page.footer && <ListFooter {...page.footer} />}

@@ -270,6 +270,12 @@ describe("App", () => {
       expect(screen.queryByText(/^Following/)).toBeNull();
     });
 
+    it("says what the page has loaded about it, and the name if it knows one", async () => {
+      at("?pick=asn:4134");
+      render(<App />);
+      await waitFor(() => expect(bar()).toHaveTextContent("Following Chinanet7 events from 3 addresses."));
+    });
+
     it("does not add a step to the history", async () => {
       render(<App />);
       const link = await screen.findByRole("link", { name: "root / 123456" });
