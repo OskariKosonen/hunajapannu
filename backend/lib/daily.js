@@ -33,14 +33,20 @@ const addDays = (day, n) => toDay(dayMs(day) + n * DAY_MS);
  *
  * The range is on the bare timestamp column so idx_events_timestamp applies;
  * date_trunc() on the column would read the whole table.
+ *
+ * Empty strings are tested for, not only NULL. Until 25 July 2026 rows were
+ * stored with command = '', and a plain IS NOT NULL called all 6M of them
+ * commands: every day before that had as many commands as events, and no
+ * connections at all.
  */
 const countDaySql = (day) => `
 INSERT INTO cowrie_daily (day, events, logins, commands, connections, unique_ips, sessions, counted_at)
 SELECT ${day},
        count(*),
-       count(*) FILTER (WHERE username IS NOT NULL OR password IS NOT NULL),
-       count(*) FILTER (WHERE command IS NOT NULL),
-       count(*) FILTER (WHERE username IS NULL AND password IS NULL AND command IS NULL),
+       count(*) FILTER (WHERE username <> '' OR password <> ''),
+       count(*) FILTER (WHERE command <> ''),
+       count(*) FILTER (WHERE COALESCE(username, '') = '' AND COALESCE(password, '') = ''
+                          AND COALESCE(command, '') = ''),
        count(DISTINCT src_ip),
        count(DISTINCT session_id),
        now()
