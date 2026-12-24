@@ -32,7 +32,7 @@ const Feed = ({ api, limit = 3 }) => {
             </span>
             <div className="min-w-0">
               <p>
-                <span aria-hidden="true">{countryFlag(g.country_iso)}</span> <IpLink ip={g.ip} />{" "}
+                <span aria-hidden="true">{countryFlag(g.country_iso)}</span> <IpLink ip={g.ip} className="inline-block" />{" "}
                 <span className="text-fg-muted">{[g.city, networkName(g.org)].filter(Boolean).join(", ")}</span>
               </p>
               <p className="text-fg-muted">{g.sentence}</p>

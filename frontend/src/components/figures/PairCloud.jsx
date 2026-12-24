@@ -36,7 +36,7 @@ const PairCloud = ({ count = 26 }) => {
           const same = r.username === r.password && r.password;
           return (
             <li key={id} onPointerEnter={() => setHovered(r)} onPointerLeave={() => setHovered(null)} className="max-w-full truncate">
-              <PickLink pick={id} plain className={cx(same && !following && "text-honey")}>
+              <PickLink pick={id} plain className={cx("block truncate", same && !following && "text-honey")}>
                 {r.username || "(none)"} / {r.password || "(none)"}
               </PickLink>
             </li>

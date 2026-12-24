@@ -66,7 +66,7 @@ const rowsOf = (step) => {
     return [
       {
         sent: (
-          <PickLink pick={credPick(step.username, step.password)} className="mono">
+          <PickLink pick={credPick(step.username, step.password)} className="mono inline-block">
             {step.username || "(no username)"} / {step.password || "(no password)"}
           </PickLink>
         ),
