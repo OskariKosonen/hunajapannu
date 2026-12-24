@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "../App";
 import { PAGES } from "../lib/pages";
 import { searchSite } from "../lib/siteSearch";
@@ -221,7 +221,7 @@ describe("CommandPalette", () => {
     await screen.findByRole("searchbox");
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
     typeIn("busybox");
-    fireEvent.click(screen.getByRole("option", { name: /busybox.*search commands/i }));
+    fireEvent.click(screen.getByRole("option", { name: /search commands for busybox/i }));
     expect(window.location.search).toBe("?view=inside&cmd=busybox");
     expect(await screen.findByRole("searchbox")).toHaveValue("busybox");
     await waitFor(() => expect(requested.some((u) => u.includes("/commands") && u.includes("search=busybox"))).toBe(true));
@@ -254,6 +254,19 @@ describe("CommandPalette", () => {
     fireEvent.keyDown(input(), { key: "Escape" });
     await waitFor(() => expect(palette()).toBeNull());
     expect(document.body.style.overflow).not.toBe("hidden");
+  });
+
+  it("ends above a phone's keyboard", () => {
+    const area = Object.assign(new EventTarget(), { offsetTop: 0, height: 800 });
+    vi.stubGlobal("visualViewport", area);
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    render(<App />);
+    fireEvent.keyDown(document.body, { key: "/" });
+    expect(palette()).toHaveStyle({ height: "800px" });
+    area.height = 430;
+    act(() => void area.dispatchEvent(new Event("resize")));
+    expect(palette()).toHaveStyle({ height: "430px" });
+    vi.unstubAllGlobals();
   });
 
   it("keeps Tab inside and gives focus back", async () => {

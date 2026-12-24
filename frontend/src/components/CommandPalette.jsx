@@ -1,5 +1,7 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useMediaQuery } from "../hooks/useApi";
 import { useModal } from "../hooks/useModal";
+import { useVisibleArea } from "../hooks/useVisibleArea";
 import { useCatalogue } from "../hooks/useCatalogue";
 import { searchSite } from "../lib/siteSearch";
 import { cx } from "../lib/cx";
@@ -11,10 +13,31 @@ import { SearchIcon, XIcon } from "./ui/icons";
  * A dialog holding a combobox: focus stays in the field the whole time and
  * the highlighted result is announced through aria-activedescendant, so
  * typing, arrows and Enter all work without leaving it.
+ *
+ * On a phone it fills what the keyboard leaves of the screen, and a result's
+ * second half goes under the first.
  */
 
-// Shown as typed, because they are looked for as typed.
-const VERBATIM = new Set(["address", "file", "commands", "credentials"]);
+// These search for what was typed, and say so: "Search commands for wget".
+const SEARCHES = new Set(["commands", "credentials", "network"]);
+
+const Result = ({ item }) => {
+  if (SEARCHES.has(item.kind) || item.detail === "Search files") {
+    return (
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        {item.detail} for <span className="mono">{item.label}</span>
+      </span>
+    );
+  }
+  return (
+    <>
+      <span className={cx("block min-w-0 [overflow-wrap:anywhere] sm:flex-1", ["address", "file"].includes(item.kind) && "mono")}>
+        {item.label}
+      </span>
+      {item.detail && <span className="block text-sm text-fg-subtle sm:max-w-[60%] sm:text-right">{item.detail}</span>}
+    </>
+  );
+};
 
 const CommandPalette = ({ views, onGo, onClose }) => {
   const { techniques } = useCatalogue();
@@ -24,6 +47,8 @@ const CommandPalette = ({ views, onGo, onClose }) => {
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const baseId = useId();
+  const isPhone = useMediaQuery("(max-width: 639px)");
+  const visible = useVisibleArea();
   useModal(panelRef, { onClose, initialFocusRef: inputRef });
 
   const groups = useMemo(() => searchSite(query, { views, techniques }), [query, views, techniques]);
@@ -64,7 +89,7 @@ const CommandPalette = ({ views, onGo, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-canvas/80 sm:px-4 sm:pt-[12vh]"
+      className="fixed inset-0 z-[70] flex items-start justify-center bg-canvas/85 sm:px-4 sm:pt-[10vh]"
       onClick={onClose}
       role="presentation"
     >
@@ -74,12 +99,11 @@ const CommandPalette = ({ views, onGo, onClose }) => {
         aria-modal="true"
         aria-label="Search the site"
         onClick={(e) => e.stopPropagation()}
-        // Full screen on a phone, where the keyboard takes half of it anyway.
-        // dvh so the list ends above the browser's own bars.
-        className="flex h-dvh w-full flex-col bg-surface-2 sm:h-auto sm:max-h-[70vh] sm:max-w-2xl sm:rounded-md sm:border sm:border-line-strong"
+        style={isPhone && visible ? { height: visible.height, marginTop: visible.top } : undefined}
+        className="flex h-dvh w-full flex-col bg-canvas sm:h-auto sm:max-h-[74vh] sm:max-w-2xl sm:border sm:border-line-strong"
       >
-        <div className="flex items-center gap-3 border-b border-line px-4">
-          <SearchIcon size={16} className="text-fg-subtle" />
+        <div className="flex shrink-0 items-center gap-3 border-b-[1.5px] border-honey px-4 sm:px-6">
+          <SearchIcon size={18} className="text-fg-subtle" />
           <input
             ref={inputRef}
             type="text"
@@ -93,23 +117,25 @@ const CommandPalette = ({ views, onGo, onClose }) => {
             onChange={(e) => {
               setQuery(e.target.value);
               setActive(0);
+              // The best result is at the top, which is not where the list was.
+              if (listRef.current) listRef.current.scrollTop = 0;
             }}
             onKeyDown={onKeyDown}
-            placeholder="Page, address, command, password, file"
+            placeholder={isPhone ? "Page, address, password" : "Page, address, command, password, network, file"}
             maxLength={200}
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck="false"
             enterKeyHint="go"
-            // 16px: iOS zooms the page into any field with smaller text.
-            className="h-14 min-w-0 flex-1 bg-transparent text-lg text-fg placeholder:text-fg-subtle focus:outline-none"
+            // 16px at least: iOS zooms the page into any field with smaller text.
+            className="h-[60px] min-w-0 flex-1 bg-transparent text-lg text-fg placeholder:text-fg-subtle focus:outline-none sm:text-xl"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="-mr-2.5 flex h-11 w-11 items-center justify-center text-fg-muted hover:text-fg"
+            className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center text-fg-muted hover:text-fg"
           >
             <XIcon size={18} />
           </button>
@@ -120,11 +146,16 @@ const CommandPalette = ({ views, onGo, onClose }) => {
           id={`${baseId}-list`}
           role="listbox"
           aria-label="Results"
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar p-2"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar pb-3"
         >
           {groups.map((g) => (
-            <div key={g.id} role="group" aria-labelledby={`${baseId}-g-${g.id}`} className="pb-1">
-              <div id={`${baseId}-g-${g.id}`} className="px-3 pb-1 pt-3 text-sm text-fg-subtle">
+            <div
+              key={g.id}
+              role="group"
+              aria-labelledby={`${baseId}-g-${g.id}`}
+              className="border-t border-line pb-2 pt-4 first:border-t-0"
+            >
+              <div id={`${baseId}-g-${g.id}`} className="px-4 pb-1 text-sm text-honey sm:px-6">
                 {g.title}
               </div>
               {g.items.map((item) => {
@@ -140,30 +171,21 @@ const CommandPalette = ({ views, onGo, onClose }) => {
                     // pointer must not steal the highlight from the arrows.
                     onMouseMove={() => !selected && setActive(items.indexOf(item))}
                     className={cx(
-                      "flex min-h-11 cursor-pointer items-center gap-4 px-3 py-1.5 text-base",
+                      "min-h-11 cursor-pointer scroll-my-12 px-4 py-2 text-base sm:flex sm:items-baseline sm:gap-6 sm:px-6",
                       // Honey on the edge, as on everything the reader has under their hand.
-                      selected ? "bg-surface-3 text-fg shadow-[inset_3px_0_0_rgb(var(--honey))]" : "text-fg-muted"
+                      selected ? "bg-surface-2 text-fg shadow-[inset_3px_0_0_rgb(var(--honey))]" : "text-fg"
                     )}
                   >
-                    <span
-                      className={cx(
-                        "min-w-0 flex-1 truncate",
-                        VERBATIM.has(item.kind) && "mono"
-                      )}
-                    >
-                      {item.label}
-                    </span>
-                    {item.detail && (
-                      <span className="max-w-[55%] shrink-0 truncate text-sm text-fg-subtle">
-                        {item.detail}
-                      </span>
-                    )}
+                    <Result item={item} />
                   </div>
                 );
               })}
             </div>
           ))}
         </div>
+        <p aria-hidden="true" className="hidden shrink-0 border-t border-line px-6 py-2.5 text-sm text-fg-subtle sm:block">
+          Arrow keys to choose, Enter to open, Escape to close.
+        </p>
         <div role="status" className="sr-only">
           {query.trim() ? `${items.length} ${items.length === 1 ? "result" : "results"}` : ""}
         </div>
