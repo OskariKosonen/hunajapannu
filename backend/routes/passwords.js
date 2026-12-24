@@ -5,6 +5,7 @@
  */
 
 const { pool } = require('../db');
+const { sensorPattern } = require('../sensor-address');
 
 module.exports = function registerPasswordRoutes(app) {
   app.get('/api/public/cowrie/passwords/range/:prefix', async (req, res) => {
@@ -29,10 +30,12 @@ module.exports = function registerPasswordRoutes(app) {
            (array_agg(DISTINCT username))[1:5]                        AS usernames
          FROM cowrie_unique_creds
          WHERE left(password_sha256, 3) = $1
+           -- Every address there is can be hashed in an afternoon.
+           AND NOT COALESCE(password ~* $2, false)
          GROUP BY password_sha256
          ORDER BY attempts DESC
          LIMIT 2000`,
-        [raw]
+        [raw, sensorPattern()]
       );
 
       res.json({

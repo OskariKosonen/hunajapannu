@@ -14,7 +14,7 @@ const { MITRE_SIGNATURES, MITRE_IDS, tagCommand } = require('../lib/mitre');
 const { cached, createCache } = require('../cache');
 const { parseLookup, programTotals } = require('../lib/command-lookup');
 const { classFilterSql, parseClassParam } = require('../lib/record-class');
-const { maskSensorAddress } = require('../sensor-address');
+const { maskSensorAddress, sensorPattern } = require('../sensor-address');
 
 module.exports = function registerLeaderboardRoutes(app) {
   app.get('/api/public/cowrie/mitre', (_req, res) => {
@@ -151,15 +151,17 @@ module.exports = function registerLeaderboardRoutes(app) {
             `SELECT COALESCE(total_events, 0) AS total, COALESCE(unique_ips, 0) AS unique_ips,
                     first_seen, last_seen
                FROM cowrie_unique_commands
-              WHERE command_sha256 = decode($1, 'hex') AND ${classFilterSql('command')}`,
-            [sha256]
+              WHERE command_sha256 = decode($1, 'hex') AND ${classFilterSql('command')}
+                AND NOT COALESCE(command ~* $2, false)`,
+            [sha256, sensorPattern()]
           ),
           template
             ? pool.query(
                 `SELECT COUNT(*) AS commands, COALESCE(SUM(total_events), 0) AS total
                    FROM cowrie_unique_commands
-                  WHERE template_sha256 = decode($1, 'hex') AND ${classFilterSql('command')}`,
-                [template]
+                  WHERE template_sha256 = decode($1, 'hex') AND ${classFilterSql('command')}
+                    AND NOT COALESCE(command ~* $2, false)`,
+                [template, sensorPattern()]
               )
             : { rows: [] },
         ]);
@@ -221,8 +223,13 @@ module.exports = function registerLeaderboardRoutes(app) {
         // db/migrations/006_add_leaderboard_aggs.sql), so this is a small-table
         // sort instead of a GROUP BY over every event ever recorded. Substring
         // search is served by the trigram indexes from migration 007.
-        const where = like ? `WHERE username ILIKE $1 ESCAPE '\\' OR password ILIKE $1 ESCAPE '\\'` : '';
-        const params = like ? [like] : [];
+        // The sensor's own address is a password some bots try, and finding it
+        // digit by digit must not work.
+        const where = like
+          ? `WHERE (username ILIKE $1 ESCAPE '\\' OR password ILIKE $1 ESCAPE '\\')
+               AND NOT COALESCE(username ~* $2 OR password ~* $2, false)`
+          : '';
+        const params = like ? [like, sensorPattern()] : [];
 
         const [list, count] = await Promise.all([
           pool.query(

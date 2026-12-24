@@ -1071,7 +1071,9 @@ jobs:
           deliver_from() {
             curl -fsS -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: $1" \
               -H "Authorization: Bearer $INGEST_API_KEY" \
-              -d '{"events":[{"src_ip":"198.51.100.210","session_id":"ci-mask","command":"echo PROOF_192_0_2_77; ping 192.0.2.77"}]}' \
+              -d '{"events":[{"src_ip":"198.51.100.210","session_id":"ci-mask","username":"ci-mask-user","password":"192.0.2.77"},
+                    {"src_ip":"198.51.100.210","session_id":"ci-mask","username":"ci-mask-user","password":"192.0.2.771234"},
+                    {"src_ip":"198.51.100.210","session_id":"ci-mask","command":"echo PROOF_192_0_2_77; ping 192.0.2.77"}]}' \
               "$API/api/cowrie/events" >/dev/null
           }
           assert "a local delivery teaches it nothing" "0" \
@@ -1084,6 +1086,16 @@ jobs:
           # A search that still matched the original would confirm a guess.
           assert "and cannot be found by searching for it" "0|0" \
             "$(jq_get "$PUB/commands?search=192_0_2" '.total')|$(jq_get "$PUB/commands?search=PROOF_1" '.total')"
+          assert "the login is stored as it was tried" "1" \
+            "$("${PSQL[@]}" -qtA -c "SELECT count(*) FROM cowrie_unique_creds WHERE password = '192.0.2.77'")"
+          assert "nor can the password, whole or in part" "0|0" \
+            "$(jq_get "$PUB/creds?search=192.0.2" '.total')|$(jq_get "$PUB/creds?search=ci-mask-user" '.total')"
+          sha_of() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
+          h="$(sha_of 192.0.2.77)"
+          assert "nor its hash" "0" \
+            "$(jq_get "$PUB/passwords/range/${h:0:3}" "[.results[] | select(.suffix == \"${h:3}\")] | length")"
+          assert "nor the command, by its hash" "null" \
+            "$(jq_get "$PUB/commands/lookup?sha256=$(sha_of 'echo PROOF_192_0_2_77; ping 192.0.2.77')" '.exact')"
           assert "no text export has it" "0" \
             "$(curl -fsS "$PUB/iocs?type=commands&hours=24&format=txt" | grep -cE '192.0.2.77' || true)"
           assert "the attacker's own address is still there" "198.51.100.210" \
