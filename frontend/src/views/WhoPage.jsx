@@ -82,7 +82,9 @@ const WhoPage = () => {
       : pick?.kind === "cc" && countriesApi.raw
         ? "No events from there."
         : "";
-  usePickFact("who", pick && answered ? [inCountry, peersFact(peersApi.rows, pick.kind, pick.value)].filter(Boolean).join(" ") : "");
+  // After the strip has said what the network sent, or the bar has it backwards.
+  const ready = pick && answered && (pick.kind !== "asn" || followed);
+  usePickFact("who", ready ? [inCountry, peersFact(peersApi.rows, pick.kind, pick.value)].filter(Boolean).join(" ") : "");
 
   // A link to one network finds one row where there might have been fifty. What
   // comes after the table waits for it, rather than being pulled up the screen.
@@ -97,7 +99,7 @@ const WhoPage = () => {
     <>
       <PageHeading
         question={pageById("who").question}
-        answer={waitingForAnswer ? "Every attacker is recorded, with its network." : <Parts parts={answers.who.parts} />}
+        answer={waitingForAnswer ? "Every attacker is recorded here." : <Parts parts={answers.who.parts} />}
         minLines={[2, 1]}
       >
         <p className="mt-5 min-h-[7.5em] max-w-[44em] text-lede text-fg-muted min-[380px]:min-h-[6em] sm:min-h-[4.5em] md:min-h-[3em]">{coverageNote(concentrationApi.raw)}</p>

@@ -25,6 +25,9 @@ const FIGURE = { align: "right", className: "text-fg-muted" };
 // Two lines on a phone, one on a wide screen.
 const ROW = "h-[75px] md:h-12";
 
+// Taller than its line of text, for a fingertip, without a taller row.
+const HIT = "inline-block py-1 -my-1";
+
 const EVENTS = { key: "total", header: "Events", align: "right", width: "21%", phone: "aside", className: "text-fg", render: (r) => formatNumber(r.total) };
 
 const countryColumns = (total) => [
@@ -35,7 +38,7 @@ const countryColumns = (total) => [
     render: (r) => (
       <>
         <span aria-hidden="true">{countryFlag(r.country_iso)}</span>{" "}
-        <PickLink pick={pickKey("cc", r.country_iso)} className="inline-block">
+        <PickLink pick={pickKey("cc", r.country_iso)} className={HIT}>
           {countryName(r.country_iso)}
         </PickLink>
       </>
@@ -60,7 +63,7 @@ const networkColumns = (known, runningTotal) => [
     header: "Network",
     phone: "title",
     render: (r) => (
-      <PickLink pick={pickKey("asn", r.asn)} className="inline-block">
+      <PickLink pick={pickKey("asn", r.asn)} className={HIT}>
         {networkName(r.org) ?? (r.asn ? `AS${r.asn}` : "Unknown")}
       </PickLink>
     ),

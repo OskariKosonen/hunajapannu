@@ -26,8 +26,11 @@ import { pickKey } from "../lib/picks";
  */
 const ROWS = 10;
 
+// Taller than its line of text, for a fingertip, without a taller row.
+const HIT = "inline-block py-1 -my-1";
+
 const COLUMNS = [
-  { key: "peer", header: "Address", width: "11rem", phone: "title", render: (r) => <IpLink ip={r.peer_ip} className="inline-block" /> },
+  { key: "peer", header: "Address", width: "22%", phone: "title", render: (r) => <IpLink ip={r.peer_ip} className={HIT} /> },
   {
     key: "country",
     header: "Country",
@@ -36,7 +39,7 @@ const COLUMNS = [
       r.country_iso ? (
         <>
           <span aria-hidden="true">{countryFlag(r.country_iso)}</span>{" "}
-          <PickLink pick={pickKey("cc", r.country_iso)} plain className="inline-block">
+          <PickLink pick={pickKey("cc", r.country_iso)} plain className={HIT}>
             {countryName(r.country_iso)}
           </PickLink>
         </>
@@ -47,11 +50,11 @@ const COLUMNS = [
   {
     key: "network",
     header: "Network",
-    width: "34%",
+    width: "29%",
     className: "text-fg-muted",
     render: (r) =>
       r.asn ? (
-        <PickLink pick={pickKey("asn", r.asn)} plain className="inline-block">
+        <PickLink pick={pickKey("asn", r.asn)} plain className={HIT}>
           {networkName(r.org) ?? `AS${r.asn}`}
         </PickLink>
       ) : (
@@ -62,12 +65,12 @@ const COLUMNS = [
     key: "lists",
     header: "On lists",
     align: "right",
-    width: "6rem",
+    width: "12%",
     phone: "aside",
     render: (r) => formatNumber(r.list_count),
     phoneRender: (r) => <span className="text-fg">{formatNumber(r.list_count)} lists</span>,
   },
-  { key: "last", header: "Last named", align: "right", width: "8rem", phone: "aside", className: "text-fg-subtle", nowrap: true, render: (r) => formatDate(r.last_seen) },
+  { key: "last", header: "Last named", align: "right", width: "15%", phone: "aside", className: "text-fg-subtle", nowrap: true, render: (r) => formatDate(r.last_seen) },
 ];
 
 const BotnetPeers = ({ api }) => {
@@ -81,11 +84,11 @@ const BotnetPeers = ({ api }) => {
     <Section
       id="peers"
       title={textOf(answer.parts)}
-      minLines={[4, 2]}
+      minLines={[3, 2]}
       lede={
-        <span className="block min-h-[10.5em] sm:min-h-[6em]">
-          The worm is called Panchan. It guesses its way into one server, and from there into the next. Each copy brings a list of
-          machines that run it already, so these are servers that were broken into and not the people behind it. {answer.detail}
+        <span className="block min-h-[9em] sm:min-h-[4.5em]">
+          The worm is called Panchan. It guesses its way into one server and from there into the next. Each copy brings a list of machines
+          that run it already: servers that were broken into, not the people behind it. {answer.detail}
         </span>
       }
     >

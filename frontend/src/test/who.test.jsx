@@ -65,7 +65,8 @@ const params = () => new URLSearchParams(window.location.search);
 describe("Who attacks", () => {
   it("opens with the finding, and what it would take to stop more", async () => {
     open();
-    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("2 of 4,191 networks sent half of all events."));
+    // The page is a download of its own, and the first test waits for it.
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("2 of 4,191 networks sent half of all events."), { timeout: 5000 });
     expect(screen.getByText(/Blocking the 58 busiest would have stopped 80%.*For 90% it takes 223\./)).toBeInTheDocument();
   });
 
@@ -144,7 +145,7 @@ describe("Who attacks", () => {
   it("still opens when nothing loads", async () => {
     broken = "/";
     open();
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Every attacker is recorded, with its network.");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Every attacker is recorded here.");
     expect(await screen.findByRole("heading", { name: "Found an address in your own logs?" })).toBeInTheDocument();
   });
 });
