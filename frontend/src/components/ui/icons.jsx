@@ -89,6 +89,9 @@ export const ActivityIcon = (p) => (
 export const CalendarIcon = (p) => (
   <Svg {...p}><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M8.5 3v4M15.5 3v4" /></Svg>
 );
+export const ServerIcon = (p) => (
+  <Svg {...p}><rect x="4" y="4" width="16" height="7" rx="1.5" /><rect x="4" y="13" width="16" height="7" rx="1.5" /><path d="M8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4" /></Svg>
+);
 export const TerminalIcon = (p) => (
   <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m7 9 3 3-3 3M12 15h5" /></Svg>
 );

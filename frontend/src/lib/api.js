@@ -22,6 +22,7 @@ export const API = {
   CLIENTS: "/api/public/cowrie/clients",
   TUNNELS: "/api/public/cowrie/tunnels",
   HISTORY: "/api/public/cowrie/history",
+  STATUS: "/api/public/cowrie/status",
 };
 
 // Only what is displayed is fetched. These used to be limit=3000/1000, which

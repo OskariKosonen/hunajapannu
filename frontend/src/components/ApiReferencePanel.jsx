@@ -26,6 +26,7 @@ const ENDPOINTS = [
   { path: "/api/public/cowrie/tunnels?days=30", what: "Attempts to relay traffic through the box." },
   { path: "/api/public/cowrie/mitre", what: "The ATT&CK technique catalogue used for tagging." },
   { path: "/api/public/cowrie/passwords/range/8d9", what: "Password hashes sharing a 3-char SHA-256 prefix." },
+  { path: "/api/public/cowrie/status", what: "Health of the sensor, the delivery and the server." },
 ];
 
 const Row = ({ path, what }) => {
