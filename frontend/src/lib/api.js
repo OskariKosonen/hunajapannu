@@ -35,8 +35,15 @@ export const PAGE_SIZE = {
   FILES: 50,
   ASN: 50,
   COUNTRIES: 200, // every country, revealed a page at a time
-  EVENTS: 100, // the API caps /latest at 200
+  EVENTS: 200, // all the API gives: one busy bot can fill a hundred by itself
   PREVIEW: 5,
+  // What the sentence about commands is worked out from, on every page alike.
+  ANSWER_COMMANDS: 25,
+  // Every file there is, for the pictures that draw one mark per file. 45 kB
+  // compressed at 476 of them.
+  ALL_FILES: 1000,
+  // Networks drawn one by one in the strip, which covers well over half.
+  STRIP: 20,
 };
 
 // Wait for typing to settle before hitting the API.

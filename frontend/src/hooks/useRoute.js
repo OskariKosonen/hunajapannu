@@ -1,0 +1,68 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { movedBy, replaceParams, savedPosition, scrollWhenReady, trackEntries } from "../lib/nav";
+import { pageById, resolveView } from "../lib/pages";
+
+/**
+ * Which page the address asks for. Read when the address changes by a
+ * navigation, and not when a filter rewrites it in place.
+ *
+ * `key` is the identity of what is on screen: a page, or one attacker. While
+ * it stays the same the page stays mounted, so moving between two parts of a
+ * page keeps everything the reader had open.
+ *
+ * @returns {{ page: object, ip: string, session: string, key: string, hash: string }}
+ */
+function readRoute() {
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get("view");
+  const { view, anchor, params: extra } = resolveView(raw);
+  // An old name in the address bar becomes the present one, so that what gets
+  // copied from it is the link that will last.
+  if (raw && (raw !== view || view === "overview")) {
+    replaceParams({ view: view === "overview" ? null : view, ...extra }, anchor ?? undefined);
+  }
+  const ip = params.get("ip") ?? "";
+  const session = params.get("session") ?? "";
+  return {
+    page: pageById(view),
+    ip,
+    session,
+    key: ip || session ? `attacker:${ip || session}` : view,
+    hash: window.location.hash.slice(1),
+  };
+}
+
+export function useRoute() {
+  const [route, setRoute] = useState(readRoute);
+
+  useLayoutEffect(trackEntries, []);
+  useEffect(() => {
+    const onPop = () => setRoute(readRoute());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // Where to stand on the new page. A link starts at its top or at the part it
+  // names; Back, and a reload, return to where the reader was.
+  const first = useRef(true);
+  useEffect(() => {
+    const loading = first.current;
+    first.current = false;
+    const move = movedBy();
+    if (move === "replace") return undefined;
+    const saved = move === "push" ? null : savedPosition();
+    if (saved != null) return scrollWhenReady(() => saved);
+    if (route.hash) {
+      return scrollWhenReady(() => {
+        const el = document.getElementById(route.hash);
+        if (!el) return null;
+        const margin = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+        return Math.round(el.getBoundingClientRect().top + window.scrollY - margin);
+      });
+    }
+    if (!loading) window.scrollTo({ top: 0, behavior: "instant" });
+    return undefined;
+  }, [route]);
+
+  return route;
+}
