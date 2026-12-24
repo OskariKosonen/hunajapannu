@@ -19,6 +19,7 @@ const { RATE_LIMIT_CONFIG, PORT } = require('./config');
 const { pool } = require('./db');
 const { initGeoIP } = require('./geo');
 const { startDailyRefresh } = require('./daily');
+const { loadSensorAddresses, maskResponses } = require('./sensor-address');
 
 const registerIngestRoutes = require('./routes/ingest');
 const registerHealthRoutes = require('./routes/health');
@@ -62,7 +63,7 @@ const publicLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-app.use('/api/public/', publicLimiter);
+app.use('/api/public/', publicLimiter, maskResponses);
 
 // ============================================================================
 // Routes
@@ -126,6 +127,10 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 (async () => {
   // Initialize GeoIP databases (non-blocking if it fails)
   await initGeoIP();
+
+  // A database that is down does not keep the API from starting; /health is how
+  // that gets noticed. The first delivery then teaches it the address again.
+  await loadSensorAddresses().catch((err) => console.error('Could not load the sensor addresses:', err.message));
 
   // Start the Express server
   app.listen(PORT, () => {

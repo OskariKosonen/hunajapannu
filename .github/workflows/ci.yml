@@ -1060,6 +1060,35 @@ jobs:
           assert "and nothing that locates or versions a machine" "0" \
             "$(curl -fsS "$PUB/status" | grep -ciE 'host|do-not-store|/home|/var|postgres|nginx|([0-9]{1,3}\.){3}[0-9]{1,3}' || true)"
 
+          echo "--- the sensor's own address (migration 020) ---"
+          # A bot that stamps its target's address on its commands, spelled as
+          # they do it. Delivered by a sensor that has that address, which
+          # nginx reports in X-Forwarded-For.
+          deliver_from() {
+            curl -fsS -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: $1" \
+              -H "Authorization: Bearer $INGEST_API_KEY" \
+              -d '{"events":[{"src_ip":"198.51.100.210","session_id":"ci-mask","command":"echo PROOF_192_0_2_77; ping 192.0.2.77"}]}' \
+              "$API/api/cowrie/events" >/dev/null
+          }
+          assert "a local delivery teaches it nothing" "0" \
+            "$("${PSQL[@]}" -qtA -c 'SELECT count(*) FROM sensor_addresses')"
+          deliver_from 192.0.2.77
+          assert "its address is masked in the feed" "echo PROOF_x_x_x_x; ping x.x.x.x" \
+            "$(jq_get "$PUB/latest?limit=1" '.[0].command')"
+          assert "in the command list" "echo PROOF_x_x_x_x; ping x.x.x.x" \
+            "$(jq_get "$PUB/commands?limit=1&search=PROOF_" '.rows[0].command')"
+          # A search that still matched the original would confirm a guess.
+          assert "and cannot be found by searching for it" "0|0" \
+            "$(jq_get "$PUB/commands?search=192_0_2" '.total')|$(jq_get "$PUB/commands?search=PROOF_1" '.total')"
+          assert "no text export has it" "0" \
+            "$(curl -fsS "$PUB/iocs?type=commands&hours=24&format=txt" | grep -cE '192.0.2.77' || true)"
+          assert "the attacker's own address is still there" "198.51.100.210" \
+            "$(jq_get "$PUB/latest?limit=1" '.[0].src_ip')"
+          assert "it is remembered for the next start" "192.0.2.77" \
+            "$("${PSQL[@]}" -qtA -c 'SELECT host(address) FROM sensor_addresses')"
+          assert "by a role that may write it" "t" \
+            "$("${PSQL[@]}" -qtA -c "SELECT has_table_privilege('cowrie_user', 'sensor_addresses', 'SELECT') AND has_table_privilege('cowrie_user', 'sensor_addresses', 'INSERT')")"
+
           exit $fail
 
     services:
