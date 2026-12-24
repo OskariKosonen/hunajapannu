@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 process.env.INGEST_API_KEY = process.env.INGEST_API_KEY || 'test';
 process.env.PGPASSWORD = process.env.PGPASSWORD || 'test';
 
-const { cached, leaderboardCache, inFlight } = require('../cache');
+const { cached, createCache, leaderboardCache, inFlight } = require('../cache');
 
 // Every test drives the cache the way the routes do, through cached(), rather
 // than poking values in directly.
@@ -132,5 +132,19 @@ describe('cached', () => {
     assert.equal(await cached('c9', async () => 'first', { ttl: 20 }), 'first');
     await sleep(40);
     assert.equal(await cached('c9', async () => 'second'), 'second');
+  });
+});
+
+describe('createCache', () => {
+  test('one with visitor-supplied keys cannot evict the shared one', async () => {
+    // /commands/lookup takes a key per command a visitor types. In the shared
+    // cache, 500 of them would push out the /commands snapshot, the most
+    // expensive thing in it.
+    leaderboardCache.clear();
+    await put('commands:command', 'snapshot');
+    const own = createCache({ max: 10 });
+    for (let i = 0; i < 600; i++) await own.cached(`k${i}`, async () => i);
+    assert.equal(own.store.size, 10);
+    assert.equal(leaderboardCache.get('commands:command'), 'snapshot');
   });
 });

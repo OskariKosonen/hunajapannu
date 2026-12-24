@@ -31,59 +31,70 @@
 const { LRUCache } = require('lru-cache');
 const { LEADERBOARD_CACHE_TTL_MS } = require('./config');
 
-const leaderboardCache = new LRUCache({
-  max: 500,
-  // Expiry is the cache's job, not the caller's. An earlier version stored its
-  // own expiresAt alongside each value and checked it on read, which meant the
-  // TTL was defined twice and expired entries were retained until someone
-  // happened to ask for that exact key again.
-  ttl: LEADERBOARD_CACHE_TTL_MS,
-});
-
-// Key -> the promise currently producing that key's value.
-const inFlight = new Map();
-
 /**
- * Read `key` from the cache, or produce it.
- *
- * Concurrent callers for the same key share one `produce()` call. Resolving to
- * null or undefined caches nothing, which is how a producer says "no answer
- * right now" — a week with no sessions in it, say — without poisoning the entry
- * for the next minute.
- *
- * `ttl` overrides the default for this key; /summary is a minute either way but
- * keeps its own knob because it is the one endpoint on the critical path of
- * every page load.
+ * One cache with its own bound. Everything shares the one below by default; an
+ * endpoint whose keys are one per visitor's input gets its own, so that it can
+ * only ever evict itself and never the /commands snapshot.
  */
-function cached(key, produce, { ttl } = {}) {
-  const hit = leaderboardCache.get(key);
-  if (hit !== undefined) return Promise.resolve(hit);
+function createCache({ max = 500, ttl: defaultTtl = LEADERBOARD_CACHE_TTL_MS } = {}) {
+  const store = new LRUCache({
+    max,
+    // Expiry is the cache's job, not the caller's. An earlier version stored its
+    // own expiresAt alongside each value and checked it on read, which meant the
+    // TTL was defined twice and expired entries were retained until someone
+    // happened to ask for that exact key again.
+    ttl: defaultTtl,
+  });
 
-  const pending = inFlight.get(key);
-  if (pending) return pending;
+  // Key -> the promise currently producing that key's value.
+  const inFlight = new Map();
 
-  // Promise.resolve().then() rather than calling produce() bare, so a producer
-  // that throws synchronously rejects like one that throws asynchronously and
-  // still clears the in-flight entry.
-  const flight = Promise.resolve()
-    .then(produce)
-    .then((data) => {
-      // Dated from completion, not from when the request arrived. These queries
-      // take a second or two, and dating the entry from before them shortened
-      // every TTL by however long the database happened to take.
-      if (data != null) leaderboardCache.set(key, data, ttl ? { ttl } : undefined);
-      return data;
-    })
-    .finally(() => {
-      // Failures are not cached, so the next request retries rather than
-      // serving a minute of stale errors.
-      inFlight.delete(key);
-    });
+  /**
+   * Read `key` from the cache, or produce it.
+   *
+   * Concurrent callers for the same key share one `produce()` call. Resolving to
+   * null or undefined caches nothing, which is how a producer says "no answer
+   * right now" — a week with no sessions in it, say — without poisoning the entry
+   * for the next minute.
+   *
+   * `ttl` overrides the default for this key; /summary is a minute either way but
+   * keeps its own knob because it is the one endpoint on the critical path of
+   * every page load.
+   */
+  function cached(key, produce, { ttl } = {}) {
+    const hit = store.get(key);
+    if (hit !== undefined) return Promise.resolve(hit);
 
-  inFlight.set(key, flight);
-  return flight;
+    const pending = inFlight.get(key);
+    if (pending) return pending;
+
+    // Promise.resolve().then() rather than calling produce() bare, so a producer
+    // that throws synchronously rejects like one that throws asynchronously and
+    // still clears the in-flight entry.
+    const flight = Promise.resolve()
+      .then(produce)
+      .then((data) => {
+        // Dated from completion, not from when the request arrived. These queries
+        // take a second or two, and dating the entry from before them shortened
+        // every TTL by however long the database happened to take.
+        if (data != null) store.set(key, data, ttl ? { ttl } : undefined);
+        return data;
+      })
+      .finally(() => {
+        // Failures are not cached, so the next request retries rather than
+        // serving a minute of stale errors.
+        inFlight.delete(key);
+      });
+
+    inFlight.set(key, flight);
+    return flight;
+  }
+
+  return { cached, store, inFlight };
 }
+
+const { cached, store: leaderboardCache, inFlight } = createCache();
 
 // leaderboardCache and inFlight are exported for the tests, which assert the
 // bound holds and that a rejected production does not leak an entry.
-module.exports = { cached, leaderboardCache, inFlight };
+module.exports = { cached, createCache, leaderboardCache, inFlight };
