@@ -1,6 +1,7 @@
 import { memo } from "react";
 import Panel from "./ui/Panel";
 import Badge from "./ui/Badge";
+import IpLink from "./ui/IpLink";
 import { EmptyState, ErrorNotice, Skeleton } from "./ui/states";
 import { ExternalIcon } from "./ui/icons";
 import { defangUrl } from "../lib/defang";
@@ -34,7 +35,9 @@ const HostCard = ({ h }) => {
     <div className="rounded-md border border-line bg-surface-2/50 p-3.5 space-y-2.5 min-w-0">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="font-mono text-sm text-fg break-all">{defangUrl(h.host)}</div>
+          <div className="font-mono text-sm text-fg break-all">
+            {h.is_ip ? <IpLink ip={h.host}>{defangUrl(h.host)}</IpLink> : defangUrl(h.host)}
+          </div>
           <div className="mt-0.5 text-xs text-fg-subtle truncate">
             {[h.asn ? `AS${h.asn}` : null, h.org, h.country_iso].filter(Boolean).join(" · ") ||
               (h.is_ip ? "unattributed" : "hostname")}

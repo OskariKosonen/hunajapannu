@@ -1,6 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
 
 /**
+ * Changes several query parameters as one step in the history.
+ *
+ * For jumps that cross components: opening a profile from inside a session
+ * swaps two parameters, and a search from the command palette lands in a view
+ * that may already be mounted with its own copy of the state. The popstate
+ * event is what every useUrlState already listens to for Back, so they all
+ * re-read the address bar.
+ *
+ * @param {object} changes  Parameter -> value; null or "" removes it.
+ */
+export function goTo(changes) {
+  const params = new URLSearchParams(window.location.search);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value == null || value === "") params.delete(key);
+    else params.set(key, value);
+  }
+  const qs = params.toString();
+  const next = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+  if (next === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+  window.history.pushState(null, "", next);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+/**
  * Keeps a piece of UI state in the query string.
  *
  * Without this nothing on the dashboard is linkable: you cannot send someone

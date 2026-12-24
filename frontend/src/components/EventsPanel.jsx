@@ -3,6 +3,7 @@ import Panel from "./ui/Panel";
 import DataTable from "./ui/DataTable";
 import SegmentedControl from "./ui/SegmentedControl";
 import ListFooter from "./ui/ListFooter";
+import IpLink from "./ui/IpLink";
 import { useShowMore } from "../hooks/useShowMore";
 import { EMPTY_STATES } from "../lib/flavour";
 import { countryFlag, formatEventTime, formatTimestamp, networkLabel, placeLabel } from "../lib/format";
@@ -39,7 +40,7 @@ const KIND_FILTERS = [
 
 const Source = ({ ev }) => (
   <div className="min-w-0">
-    <div className="font-mono text-[0.8125rem] text-info">{ev.src_ip}</div>
+    <IpLink ip={ev.src_ip} className="text-[0.8125rem]" />
     <div className="mt-0.5 flex items-center gap-1 text-xs text-fg-subtle truncate">
       <span aria-hidden="true">{countryFlag(ev.country_iso)}</span>
       <span className="truncate">{placeLabel(ev)}</span>
@@ -79,7 +80,7 @@ const EventCard = ({ ev }) => (
   <>
     <div className="flex items-baseline justify-between gap-3">
       <div className="flex min-w-0 items-baseline gap-2">
-        <span className="font-mono text-[0.8125rem] text-info">{ev.src_ip}</span>
+        <IpLink ip={ev.src_ip} className="text-[0.8125rem]" />
         <span className="truncate text-xs text-fg-subtle">
           <span aria-hidden="true">{countryFlag(ev.country_iso)}</span> {placeLabel(ev)}
         </span>
@@ -164,7 +165,7 @@ const EventsPanel = ({
   return (
     <Panel
       title="Live events"
-      description={compact ? undefined : "Click a row to see the whole session."}
+      description={compact ? undefined : "Click a row for the whole session, or an address for everything it has done here."}
       meta={compact ? undefined : `Latest ${events.length.toLocaleString("en-GB")}`}
       actions={
         <>

@@ -104,12 +104,14 @@ const PROFILE_SQL = `
        SELECT left(username, 200) AS username, left(password, 200) AS password, count(*) AS total
          FROM ev WHERE login
         GROUP BY ev.username, ev.password
-        ORDER BY total DESC, max(ts) DESC LIMIT 8) c)                     AS creds,
+        ORDER BY total DESC, min(ts) LIMIT 8) c)                     AS creds,
     (SELECT jsonb_agg(c) FROM (
        SELECT left(command, 4000) AS command, length(command) AS length, count(*) AS total
          FROM ev WHERE class = 'command'
         GROUP BY ev.command
-        ORDER BY total DESC, max(ts) DESC LIMIT 8) c)                     AS commands,
+        -- Ties in the order they were run: most addresses run a script once,
+        -- and that order is what makes the list readable as one.
+        ORDER BY total DESC, min(ts) LIMIT 8) c)                     AS commands,
     (SELECT jsonb_agg(f.command) FROM (
        SELECT left(command, 20000) AS command
          FROM ev

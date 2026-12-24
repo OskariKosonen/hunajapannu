@@ -23,6 +23,7 @@ const ENDPOINTS = [
   { path: "/api/public/cowrie/probes?limit=50", what: "Commands that probe for a honeypot." },
   { path: "/api/public/cowrie/clients?days=30", what: "SSH client banners and HASSH fingerprints." },
   { path: "/api/public/cowrie/tunnels?days=30", what: "Attempts to relay traffic through the box." },
+  { path: "/api/public/cowrie/ips/158.51.96.38", what: "Everything recorded about one address." },
   { path: "/api/public/cowrie/mitre", what: "The ATT&CK technique catalogue used for tagging." },
   { path: "/api/public/cowrie/passwords/range/8d9", what: "Password hashes sharing a 3-char SHA-256 prefix." },
 ];

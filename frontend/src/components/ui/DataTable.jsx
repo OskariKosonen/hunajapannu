@@ -53,23 +53,24 @@ const DataTable = ({
   const keyOf = (row, i) => (rowKey ? rowKey(row, i) : i);
   const cell = (col, row, i) => (col.render ? col.render(row, i) : row[col.key] ?? "—");
 
-  // Cards are plain divs, so they take role=button. Table rows keep their row
-  // semantics; they are focusable and Enter opens them, and the label rides
-  // along as a title.
-  const clickProps = (row, asCard) =>
+  // Table rows keep their row semantics; they are focusable and Enter opens
+  // them, and the label rides along as a title. A link inside a row (an
+  // address) answers for itself, so events that start in one are left alone.
+  const fromLink = (e) => e.target !== e.currentTarget && e.target.closest?.("a, button");
+  const clickProps = (row) =>
     onRowClick
       ? {
-          onClick: () => onRowClick(row),
+          onClick: (e) => {
+            if (!fromLink(e)) onRowClick(row);
+          },
           onKeyDown: (e) => {
-            if (e.key === "Enter" || e.key === " ") {
+            if ((e.key === "Enter" || e.key === " ") && !fromLink(e)) {
               e.preventDefault();
               onRowClick(row);
             }
           },
           tabIndex: 0,
-          ...(asCard
-            ? { role: "button", "aria-label": rowLabel ? rowLabel(row) : undefined }
-            : { title: rowLabel ? rowLabel(row) : undefined }),
+          title: rowLabel ? rowLabel(row) : undefined,
         }
       : {};
 
@@ -106,35 +107,42 @@ const DataTable = ({
         {rows.map((row, i) => (
           <div
             key={keyOf(row, i)}
-            className={cx(
-              "px-4 py-3 space-y-1.5",
-              onRowClick && "cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2",
-              rowClassName?.(row)
-            )}
-            {...clickProps(row, true)}
+            className={cx("relative px-4 py-3", onRowClick && "hover:bg-surface-2", rowClassName?.(row))}
           >
-            {renderCard ? (
-              renderCard(row, i)
-            ) : (
-              <>
-                <div className={cx("text-sm text-fg break-words", primary.mono && "font-mono")}>
-                  {cell(primary, row, i)}
-                </div>
-                {rest.map((col) => (
-                  <div key={col.key} className="flex items-baseline justify-between gap-3 text-xs">
-                    <span className="text-fg-subtle shrink-0">{col.header}</span>
-                    <span
-                      className={cx(
-                        "text-fg-muted text-right min-w-0 break-words tabular-nums",
-                        col.mono && "font-mono"
-                      )}
-                    >
-                      {cell(col, row, i)}
-                    </span>
-                  </div>
-                ))}
-              </>
+            {/* The card's button lies over the content instead of wrapping it:
+                a button may not contain a link, and the address is one. */}
+            {onRowClick && (
+              <button
+                type="button"
+                onClick={() => onRowClick(row)}
+                aria-label={rowLabel ? rowLabel(row) : "Open"}
+                className="absolute inset-0 h-full w-full focus-visible:-outline-offset-2"
+              />
             )}
+            <div className={cx("space-y-1.5", onRowClick && "pointer-events-none relative")}>
+              {renderCard ? (
+                renderCard(row, i)
+              ) : (
+                <>
+                  <div className={cx("text-sm text-fg break-words", primary.mono && "font-mono")}>
+                    {cell(primary, row, i)}
+                  </div>
+                  {rest.map((col) => (
+                    <div key={col.key} className="flex items-baseline justify-between gap-3 text-xs">
+                      <span className="text-fg-subtle shrink-0">{col.header}</span>
+                      <span
+                        className={cx(
+                          "text-fg-muted text-right min-w-0 break-words tabular-nums",
+                          col.mono && "font-mono"
+                        )}
+                      >
+                        {cell(col, row, i)}
+                      </span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
           </div>
         ))}
       </div>
@@ -178,7 +186,7 @@ const DataTable = ({
                 onRowClick && "cursor-pointer focus-visible:bg-surface-2 focus-visible:outline-none",
                 rowClassName?.(row)
               )}
-              {...clickProps(row, false)}
+              {...clickProps(row)}
             >
               {columns.map((col) => (
                 <td

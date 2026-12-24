@@ -35,6 +35,7 @@ const OriginsPanel = ({
   asnTotal,
   search,
   onSearch,
+  className = "",
 }) => {
   const isAsn = view === "asn";
   const rows = isAsn ? topAsn : topCountries;
@@ -107,6 +108,7 @@ const OriginsPanel = ({
   return (
     <Panel
       title="Attack origins"
+      className={className}
       actions={<SegmentedControl label="Origin granularity" options={options} value={view} onChange={onView} />}
       // Only networks are searchable server-side; countries arrive whole.
       toolbar={

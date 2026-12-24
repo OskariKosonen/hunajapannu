@@ -48,6 +48,9 @@ export function useApi(url, { enabled = true, onData } = {}) {
   // for a moment before the skeleton, and the page jumped twice.
   const [loading, setLoading] = useState(() => Boolean(enabled && url));
   const [error, setError] = useState("");
+  // The HTTP status of the last answer, for the callers to whom a 404 is a
+  // result and not a failure.
+  const [status, setStatus] = useState(0);
 
   const controllerRef = useRef(null);
   // Kept in a ref so a caller passing an inline arrow does not retrigger the
@@ -68,6 +71,7 @@ export function useApi(url, { enabled = true, onData } = {}) {
     setError("");
     try {
       const res = await fetch(url, { signal: controller.signal });
+      if (!controller.signal.aborted) setStatus(res.status ?? 0);
       if (!res.ok) throw new Error(`API error ${res.status}`);
       const data = await res.json();
       if (controller.signal.aborted) return;
@@ -96,7 +100,7 @@ export function useApi(url, { enabled = true, onData } = {}) {
   // Abort whatever is in flight when the panel goes away.
   useEffect(() => () => controllerRef.current?.abort(), []);
 
-  return { rows, total, raw, loading, error, refetch: run };
+  return { rows, total, raw, loading, error, status, refetch: run };
 }
 
 /** Delays a rapidly-changing value (a search box) so it can drive requests. */

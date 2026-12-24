@@ -343,8 +343,9 @@ describe("App", () => {
     // them, but App never threaded them into summaryStats, so the `> 0` guard
     // on the hero strip was always false and it silently never rendered.
     render(<App />);
-    expect(await screen.findByText(/attacks recorded/i)).toBeInTheDocument();
-    expect(screen.getByText("7.7M")).toBeInTheDocument();
+    // The label is there from the first frame; the figure is what arrives.
+    expect(await screen.findByText("7.7M")).toBeInTheDocument();
+    expect(screen.getByText(/attacks recorded/i)).toBeInTheDocument();
     expect(screen.getByText("24,122")).toBeInTheDocument();
     expect(screen.getByText("153")).toBeInTheDocument();
   });
