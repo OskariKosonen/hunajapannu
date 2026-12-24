@@ -156,8 +156,8 @@ describe("section headings", () => {
   });
   it("covers the peers, the relay and the probes", () => {
     const peers = { total: 2127, lists: 191, emptyLists: 50, distribution: { core: 83 } };
-    expect(A.peerHeading(peers)).toMatchObject({ text: "A botnet worm named 2,127 other machines. 83 of them were on 15 or more of its lists.", detail: "From 191 lists caught here, 50 of them empty." });
-    expect(A.peerHeading({ ...peers, distribution: { core: 0 } }).text).toBe("A botnet worm named 2,127 other machines.");
+    expect(A.peerHeading(peers)).toMatchObject({ text: "A botnet worm listed 2,127 other machines. 83 of them were on 15 or more of its lists.", detail: "From 191 lists caught here, 50 of them empty." });
+    expect(A.peerHeading({ ...peers, distribution: { core: 0 } }).text).toBe("A botnet worm listed 2,127 other machines.");
     expect(A.relayHeading({ days: 30, requests: 39038, sources: 456, destinations: 240 }).text).toBe("456 addresses tried to pass traffic through the server.");
     expect(A.relayHeading({ days: 30, requests: 0 }).state).toBe("changed");
     const rows = Array(50).fill({});
