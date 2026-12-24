@@ -111,7 +111,7 @@ const NetworkStrip = ({ concentration, networks }) => {
             <div className="min-w-0 flex-1 bg-[repeating-linear-gradient(90deg,rgb(var(--data-2))_0_1px,transparent_1px_3px)]" />
           )}
         </div>
-        <div className="mt-2.5 flex min-h-[2.4rem] gap-0.5 text-sm" aria-hidden="true">
+        <div className="mt-2.5 flex min-h-14 gap-0.5 md:min-h-[2.4rem] text-sm" aria-hidden="true">
           {complete && (
             <>
               <div className="bleed-start border-t-2 border-honey pt-2 text-fg" style={{ width: `${share * 100}%` }}>

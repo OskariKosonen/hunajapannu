@@ -148,6 +148,7 @@ export function scrollWhenReady(targetY, { patience = 4000, still = 400 } = {}) 
   const started = performance.now();
   let lastChange = started;
   let last = null;
+  let missing = false;
   let frame = 0;
   const stop = () => {
     cancelAnimationFrame(frame);
@@ -156,9 +157,11 @@ export function scrollWhenReady(targetY, { patience = 4000, still = 400 } = {}) 
   const step = () => {
     const now = performance.now();
     const y = targetY();
+    if (y == null) missing = true;
     // It has just appeared, along with everything around it. Scrolling in the
     // same frame would count, and look, as if the footer had jumped.
-    if (y != null && last === null && now > started) {
+    if (y != null && missing) {
+      missing = false;
       last = y;
       lastChange = now;
       frame = requestAnimationFrame(step);
