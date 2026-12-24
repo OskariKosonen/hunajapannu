@@ -21,6 +21,8 @@ describe('createMask', () => {
     ['percent-encoded', 'u=203%2E0%2e113%2E77', 'u=x%2Ex%2ex%2Ex'],
     ['reversed, as in DNS', '77.113.0.203.in-addr.arpa', 'x.x.x.x.in-addr.arpa'],
     ['hexadecimal', '0xcb00714d', '0xcb00714d'.replace('cb00714d', 'x')],
+    ['with digits added, as a password', '203.0.113.771234', 'x.x.x.x1234'],
+    ['its first three numbers', 'root203.0.113', 'rootx.x.x'],
     ['zero-padded', '203.000.113.077', 'x.x.x.x'],
     ['doubled separators', '203..0..113..77', 'x..x..x..x'],
     ['one number, in a URL', 'http://3405803853/a', 'http://x/a'],
@@ -30,9 +32,16 @@ describe('createMask', () => {
   }
 
   test('other addresses stay', () => {
-    for (const other of ['203.0.113.7', '203.0.113.770', '1203.0.113.77', '203.0.114.77']) {
+    for (const other of ['203.0.113.78', '203.0.113.7', '203.0.114.77', '203.0.113.200']) {
       assert.equal(mask(other), other);
     }
+  });
+
+  test('the numbers bots add do not hide a short last octet', () => {
+    const short = createMask(['26.0.113.7']);
+    assert.equal(short('26.0.113.71234'), 'x.x.x.x1234');
+    assert.equal(short('9926.0.113.7'), '99x.x.x.x');
+    assert.equal(short('126.0.113.7 26.0.113.71 26.0.113.712'), '126.0.113.7 26.0.113.71 26.0.113.712');
   });
 
   test('a hash that contains the hexadecimal form stays', () => {

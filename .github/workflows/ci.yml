@@ -1072,6 +1072,7 @@ jobs:
             curl -fsS -X POST -H 'Content-Type: application/json' -H "X-Forwarded-For: $1" \
               -H "Authorization: Bearer $INGEST_API_KEY" \
               -d '{"events":[{"src_ip":"198.51.100.210","session_id":"ci-mask","username":"ci-mask-user","password":"192.0.2.77"},
+                    {"src_ip":"198.51.100.210","session_id":"ci-mask","username":"ci-mask-user","password":"192.0.2.771234"},
                     {"src_ip":"198.51.100.210","session_id":"ci-mask","command":"echo PROOF_192_0_2_77; ping 192.0.2.77"}]}' \
               "$API/api/cowrie/events" >/dev/null
           }
