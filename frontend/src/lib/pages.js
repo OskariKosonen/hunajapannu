@@ -64,6 +64,19 @@ const PAGE_PARAMS = [
 ];
 
 /**
+ * The part of a page a filter is about. A link with a filter and no part of its
+ * own opens there: the filtered table can be three screens down.
+ */
+const FILTERED_PART = {
+  guess: { cred: "pairs" },
+  inside: { cmd: "commands", tag: "commands" },
+};
+
+/** @param {URLSearchParams} params */
+export const filteredPart = (view, params) =>
+  Object.entries(FILTERED_PART[view] ?? {}).find(([key]) => params.get(key))?.[1] ?? "";
+
+/**
  * The query parameters that open a page, for goTo() and hrefFor().
  * @param {string} id      A page id, or an old view name.
  * @param {object} [extra] Filters to open it with, e.g. { tag: "T1105" }.

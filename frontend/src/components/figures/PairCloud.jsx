@@ -7,6 +7,7 @@ import { usePick, usePickFact } from "../../hooks/usePick";
 import { API } from "../../lib/api";
 import { credPick } from "../../lib/picks";
 import { formatNumber } from "../../lib/format";
+import { PASSWORD_KINDS, passwordKind } from "../../lib/passwords";
 import { cx } from "../../lib/cx";
 
 /**
@@ -14,14 +15,19 @@ import { cx } from "../../lib/cx";
  * give the username again as the password are honey, which is the point of it,
  * until the reader follows one in particular.
  *
- * @param {number} [count]  How many pairs.
+ * @param {number} [count]      How many pairs.
+ * @param {number} [limit]      How many to ask for, when the page has a list of
+ *   them as well and one request can serve both.
+ * @param {string} [kind]       Another kind to light instead, from PASSWORD_KINDS.
+ * @param {string} [className]  Size of the type and the height to hold for it.
  */
-const PairCloud = ({ count = 26 }) => {
-  const api = useApi(buildUrl(API.CREDENTIALS, { limit: count }));
+const PairCloud = ({ count = 26, limit = count, kind = "same", className = "min-h-[25rem] text-[clamp(16px,1.42vw,19.5px)]" }) => {
+  const api = useApi(buildUrl(API.CREDENTIALS, { limit }));
+  const pairs = api.rows.slice(0, count);
   const { pick, isPicked } = usePick();
   const [hovered, setHovered] = useState(null);
   const following = pick?.kind === "cred";
-  const followed = following ? api.rows.find((r) => isPicked(credPick(r.username, r.password))) : undefined;
+  const followed = following ? pairs.find((r) => isPicked(credPick(r.username, r.password))) : undefined;
   const shown = hovered ?? followed;
   usePickFact("pairs", followed ? `Tried ${formatNumber(followed.total)} times from ${formatNumber(followed.unique_ips)} addresses.` : "");
 
@@ -30,13 +36,12 @@ const PairCloud = ({ count = 26 }) => {
   }
   return (
     <div>
-      <ul className="mono flex min-h-[25rem] flex-wrap content-start gap-x-[1.1em] text-[clamp(16px,1.42vw,19.5px)] leading-[1.85] text-fg-muted">
-        {api.rows.map((r) => {
+      <ul className={cx("mono flex flex-wrap content-start gap-x-[1.1em] leading-[1.85] text-fg-muted", className)}>
+        {pairs.map((r) => {
           const id = credPick(r.username, r.password);
-          const same = r.username === r.password && r.password;
           return (
             <li key={id} onPointerEnter={() => setHovered(r)} onPointerLeave={() => setHovered(null)} className="max-w-full truncate">
-              <PickLink pick={id} plain className={cx("block truncate", same && !following && "text-honey")}>
+              <PickLink pick={id} plain className={cx("block truncate", !following && passwordKind(r) === kind && "text-honey")}>
                 {r.username || "(none)"} / {r.password || "(none)"}
               </PickLink>
             </li>
@@ -51,8 +56,8 @@ const PairCloud = ({ count = 26 }) => {
             </strong>
             tried {formatNumber(shown.total)} times from {formatNumber(shown.unique_ips)} addresses.
           </>
-        ) : api.rows.length > 0 ? (
-          `The ${api.rows.length} most used of ${formatNumber(api.total)} pairs. Yellow ones repeat the username.`
+        ) : pairs.length > 0 ? (
+          `The ${pairs.length} most used of ${formatNumber(api.total)} pairs. Yellow ones ${PASSWORD_KINDS.find((k) => k.id === kind)?.among}.`
         ) : null}
       </Readout>
     </div>

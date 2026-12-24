@@ -2,7 +2,7 @@ import { cx } from "../../lib/cx";
 
 const VARIANTS = {
   // One per page: the thing to do here.
-  primary: "border-transparent bg-fg font-medium text-canvas hover:bg-honey disabled:hover:bg-fg",
+  primary: "border-transparent bg-fg font-medium text-canvas hover:bg-honey disabled:hover:bg-transparent disabled:hover:text-fg-subtle",
   secondary: "border-line-strong text-fg hover:border-honey hover:text-honey",
   // Reads as a link and sits in a sentence's place.
   ghost: "border-transparent px-0 link",
