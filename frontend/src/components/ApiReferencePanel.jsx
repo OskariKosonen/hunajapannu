@@ -9,6 +9,7 @@ const ENDPOINTS = [
   { path: "/api/public/cowrie/summary", what: "Headline figures: 24h and lifetime counts." },
   { path: "/api/public/cowrie/latest?limit=20", what: "Newest events, up to 200." },
   { path: "/api/public/cowrie/events-per-hour?hours=24", what: "Hourly event counts." },
+  { path: "/api/public/cowrie/history", what: "One entry per day since the start, gaps marked." },
   { path: "/api/public/cowrie/commands?limit=50&tag=T1105", what: "Command leaderboard; search, tag filter." },
   { path: "/api/public/cowrie/creds?limit=50", what: "Credential pairs tried, by attempts." },
   { path: "/api/public/cowrie/creds/anatomy", what: "Every attempt by password shape and length." },

@@ -13,7 +13,7 @@ const daysSince = (ts) => {
  * used to grow when it did (a shorter placeholder, and a hint that wrapped to
  * two lines on a phone), which shoved every panel below them down the page.
  */
-const Tile = ({ label, value, title, hint, loading }) => (
+export const Tile = ({ label, value, title, hint, loading }) => (
   <div className="min-w-0 bg-surface px-4 py-3.5 sm:px-5 sm:py-4">
     <div className="text-sm text-fg-muted">{label}</div>
     <div className="mt-1 flex h-8 items-center sm:h-9">

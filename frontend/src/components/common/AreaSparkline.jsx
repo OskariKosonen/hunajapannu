@@ -1,4 +1,6 @@
-import { memo, useId, useState, useRef, useLayoutEffect } from "react";
+import { memo, useId, useState } from "react";
+import { axisTicks } from "../../lib/axis";
+import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
 
 /**
  * Area chart for the hourly-events series.
@@ -17,50 +19,10 @@ import { memo, useId, useState, useRef, useLayoutEffect } from "react";
  * @param {number} [max] Lower bound for the y-axis; the axis never ends below it.
  */
 
-/**
- * Picks gridlines for a peak: the smallest 1/2/2.5/5 x 10^n step that covers
- * it in at most five intervals. Rounding the maximum alone to 1/2/5 x 10^n
- * wasted up to half the plot: a peak of 2,258 got an axis to 5,000.
- */
-const axisTicks = (value) => {
-  const peak = Math.max(value, 1);
-  // Counts are whole numbers, so steps are too.
-  const magnitude = Math.max(1, 10 ** Math.floor(Math.log10(peak / 5)));
-  for (const m of [1, 2, 2.5, 5, 10, 20]) {
-    const step = m * magnitude;
-    if (!Number.isInteger(step)) continue;
-    const count = Math.ceil(peak / step);
-    if (count <= 5) return Array.from({ length: count + 1 }, (_, i) => i * step);
-  }
-  return [0, peak];
-};
-
 const AreaSparkline = ({ data, max, height = 160 }) => {
   const gradientId = useId();
   const [hover, setHover] = useState(null);
-  const containerRef = useRef(null);
-  // Falls back to a sensible width until measured (and under jsdom, which has
-  // no layout at all), so the geometry below never divides by zero.
-  const [width, setWidth] = useState(600);
-
-  useLayoutEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
-    const measure = () => {
-      const w = el.clientWidth;
-      if (w > 0) setWidth(w);
-    };
-    measure();
-
-    if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", measure);
-      return () => window.removeEventListener("resize", measure);
-    }
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const [containerRef, width] = useMeasuredWidth();
 
   if (!data || data.length === 0) return null;
 

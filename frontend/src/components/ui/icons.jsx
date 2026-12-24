@@ -86,6 +86,9 @@ export const GridIcon = (p) => (
 export const ActivityIcon = (p) => (
   <Svg {...p}><path d="M3 12h4l3-8 4 16 3-8h4" /></Svg>
 );
+export const CalendarIcon = (p) => (
+  <Svg {...p}><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M8.5 3v4M15.5 3v4" /></Svg>
+);
 export const TerminalIcon = (p) => (
   <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m7 9 3 3-3 3M12 15h5" /></Svg>
 );
