@@ -120,7 +120,6 @@ const BotnetPeersPanel = ({ data, loading, error }) => {
         error={error}
         errorLabel="Failed to load peers"
         emptyTitle="No peer lists captured yet."
-        maxHeight="none"
         skeletonRows={10}
       />
     </Panel>

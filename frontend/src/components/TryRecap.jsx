@@ -109,7 +109,7 @@ const TryRecap = ({ panelRef, entries, programs, login, mitreById, featured, onO
         className="focus:outline-none"
       >
         {result.steps.length > 0 && (
-          <DataTable columns={columns} rows={result.steps} rowKey={(row) => row.line} maxHeight="none" />
+          <DataTable columns={columns} rows={result.steps} rowKey={(row) => row.line} />
         )}
       </Panel>
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "../App";
+import { PAGES } from "../lib/pages";
 import { searchSite } from "../lib/siteSearch";
 
 const VIEWS = [
@@ -113,11 +114,11 @@ describe("CommandPalette", () => {
     render(<App />);
     fireEvent.keyDown(document.body, { key: "/" });
     const views = within(screen.getByRole("group", { name: "Go to" })).getAllByRole("option");
-    expect(views.map((o) => o.textContent)).toEqual(screen.getAllByRole("tab").map((t) => t.textContent));
+    expect(views.map((o) => o.textContent)).toEqual(PAGES.map((p) => p.label));
 
-    expect(highlighted()).toHaveTextContent("Overview");
+    expect(highlighted()).toHaveTextContent("Front page");
     fireEvent.keyDown(input(), { key: "ArrowDown" });
-    expect(highlighted()).toHaveTextContent("Live activity");
+    expect(highlighted()).toHaveTextContent("Who attacks");
     expect(highlighted()).toHaveAttribute("aria-selected", "true");
     expect(input()).toHaveFocus();
     fireEvent.keyDown(input(), { key: "ArrowUp" });
@@ -128,11 +129,11 @@ describe("CommandPalette", () => {
   it("goes to a view on Enter", async () => {
     render(<App />);
     fireEvent.keyDown(document.body, { key: "/" });
-    typeIn("malw");
+    typeIn("leave");
     fireEvent.keyDown(input(), { key: "Enter" });
-    await waitFor(() => expect(window.location.search).toBe("?view=malware"));
+    await waitFor(() => expect(window.location.search).toBe("?view=left"));
     expect(palette()).toBeNull();
-    expect(screen.getByRole("tab", { name: "Malware" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("link", { name: "What they leave" })).toHaveAttribute("aria-current", "page");
   });
 
   it("searches commands in a view that is already open", async () => {
@@ -144,20 +145,20 @@ describe("CommandPalette", () => {
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
     typeIn("busybox");
     fireEvent.click(screen.getByRole("option", { name: /busybox.*search commands/i }));
-    expect(window.location.search).toBe("?view=commands&cmd=busybox");
+    expect(window.location.search).toBe("?view=inside&cmd=busybox");
     expect(await screen.findByRole("searchbox")).toHaveValue("busybox");
     await waitFor(() => expect(requested.some((u) => u.includes("/commands") && u.includes("search=busybox"))).toBe(true));
   });
 
-  it("looks up an address over the view it was opened from", async () => {
-    window.history.replaceState(null, "", "/?view=botnet");
+  it("opens the page of an address", async () => {
+    window.history.replaceState(null, "", "/?view=who");
     render(<App />);
     fireEvent.keyDown(document.body, { key: "/" });
     typeIn("8.8.4.4");
     fireEvent.keyDown(input(), { key: "Enter" });
-    expect(await screen.findByRole("dialog", { name: "Attacker profile" })).toBeInTheDocument();
-    expect(window.location.search).toBe("?view=botnet&ip=8.8.4.4");
-    expect(await screen.findByText(/has never connected/)).toBeInTheDocument();
+    expect(new URLSearchParams(window.location.search).get("ip")).toBe("8.8.4.4");
+    expect(await screen.findByText("Who is 8.8.4.4?")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: /has never been here/ })).toBeInTheDocument();
   });
 
   it("filters commands by technique", async () => {
@@ -166,22 +167,15 @@ describe("CommandPalette", () => {
     await screen.findByRole("option", { name: /ingress tool transfer/i });
     typeIn("T1105");
     fireEvent.keyDown(input(), { key: "Enter" });
-    expect(window.location.search).toBe("?view=commands&tag=T1105");
+    expect(window.location.search).toBe("?view=inside&tag=T1105");
   });
 
-  it("closes one layer at a time when opened over a drawer", async () => {
-    window.history.replaceState(null, "", "/?ip=8.8.4.4");
+  it("holds the page still while it is open", async () => {
     render(<App />);
-    await screen.findByRole("dialog", { name: "Attacker profile" });
     fireEvent.keyDown(document.body, { key: "/" });
-    expect(screen.getAllByRole("dialog")).toHaveLength(2);
+    expect(document.body.style.overflow).toBe("hidden");
     fireEvent.keyDown(input(), { key: "Escape" });
     await waitFor(() => expect(palette()).toBeNull());
-    expect(screen.getByRole("dialog", { name: "Attacker profile" })).toBeInTheDocument();
-    // The page is still held: a dialog is open.
-    expect(document.body.style.overflow).toBe("hidden");
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.body.style.overflow).not.toBe("hidden");
   });
 

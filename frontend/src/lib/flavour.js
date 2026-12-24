@@ -3,17 +3,9 @@
  *
  * The dashboard reads like a product: plain labels, no jokes in the UI. What
  * is left of the personality lives where only the curious will find it — the
- * DevTools console — plus one dry line under the empty live feed. Keeping it
- * all here means it can be tuned or removed without touching a component.
+ * DevTools console. Keeping it all here means it can be tuned or removed
+ * without touching a component.
  */
-
-/** Empty-state copy: { line, hint }, the plain statement first. */
-export const EMPTY_STATES = {
-  events: {
-    line: "No events yet — waiting for attackers.",
-    hint: "Usually under a minute. They are very reliable.",
-  },
-};
 
 /**
  * Fired the moment someone opens DevTools: the site logs people poking at a

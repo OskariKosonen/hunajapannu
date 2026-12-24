@@ -12,6 +12,8 @@ import { useEffect, useRef } from "react";
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 const open = [];
+/** Whether a dialog has the keyboard, for shortcuts that belong to the page. */
+export const isModalOpen = () => open.length > 0;
 let overflowBefore = "";
 
 /**

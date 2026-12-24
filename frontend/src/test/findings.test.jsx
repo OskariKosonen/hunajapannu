@@ -1,6 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import FindingsPanel from "../components/FindingsPanel";
 import WorldMap from "../components/WorldMap";
 import world from "../assets/world.json";
 import { clientFinding, commandFinding, concentrationFinding, findingsFrom, passwordFinding } from "../lib/findings";
@@ -31,21 +30,6 @@ describe("findings", () => {
 
   it("does not describe some other command as uname", () => {
     expect(commandFinding([{ command: "cat /proc/uptime", total: 50000 }])).toBeNull();
-  });
-});
-
-describe("FindingsPanel", () => {
-  it("links each finding to the view it came from", () => {
-    const onNavigate = vi.fn();
-    const findings = findingsFrom({ concentration: { networks: 4151, thresholds: [{ share: 0.5, networks: 9 }] } });
-    render(<FindingsPanel findings={findings} loading={false} onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole("button", { name: "Origins" }));
-    expect(onNavigate).toHaveBeenCalledWith("origins");
-  });
-
-  it("takes no space when there is nothing to say", () => {
-    const { container } = render(<FindingsPanel findings={[]} loading={false} onNavigate={() => {}} />);
-    expect(container).toBeEmptyDOMElement();
   });
 });
 

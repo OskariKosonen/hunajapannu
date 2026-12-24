@@ -19,6 +19,64 @@ const asRows = (data) => (Array.isArray(data) ? data : data?.rows ?? []);
 const asTotal = (data) => (Array.isArray(data) ? data.length : Number(data?.total ?? 0));
 
 /**
+ * The last answer to every request, for the life of the page.
+ *
+ * Going Back used to show a page of skeletons first, which is too short to
+ * scroll to where the reader was. Now a page that was open a moment ago comes
+ * back whole, and its requests go out anyway and replace what has changed.
+ */
+const KEEP_FOR_MS = 10 * 60_000;
+const KEEP = 60;
+const answers = new Map();
+const remember = (url, data) => {
+  answers.delete(url);
+  answers.set(url, { data, at: Date.now() });
+  if (answers.size > KEEP) answers.delete(answers.keys().next().value);
+};
+const recall = (url) => {
+  const hit = url ? answers.get(url) : null;
+  return hit && Date.now() - hit.at < KEEP_FOR_MS ? hit.data : null;
+};
+export const clearApiCache = () => {
+  answers.clear();
+  underway.clear();
+};
+
+/**
+ * Requests on their way, so that two parts of a page asking for the same thing
+ * at the same time share one. The last one to lose interest aborts it.
+ */
+const underway = new Map();
+function request(url) {
+  let entry = underway.get(url);
+  if (!entry) {
+    const controller = new AbortController();
+    entry = { users: 0, controller };
+    entry.answer = (async () => {
+      const res = await fetch(url, { signal: controller.signal });
+      const status = res.status ?? 0;
+      return res.ok ? { ok: true, status, data: await res.json() } : { ok: false, status };
+    })().finally(() => {
+      if (underway.get(url) === entry) underway.delete(url);
+    });
+    underway.set(url, entry);
+  }
+  entry.users += 1;
+  let left = false;
+  return {
+    answer: entry.answer,
+    leave() {
+      if (left) return;
+      left = true;
+      entry.users -= 1;
+      if (entry.users > 0) return;
+      if (underway.get(url) === entry) underway.delete(url);
+      entry.controller.abort();
+    },
+  };
+}
+
+/**
  * The dashboard-wide refresh tick (see useRefresh.js). Declared here rather
  * than imported, because useRefresh.js imports useVisibleInterval from this
  * file. Outside a provider the tick never moves, so isolated tests and
@@ -28,11 +86,11 @@ export const RefreshTickContext = createContext(0);
 
 /**
  * One API-backed panel: data, totals, loading and error, with the previous
- * request aborted whenever a new one starts.
+ * request given up whenever a new one starts.
  *
  * Fast typing in a search box would otherwise leave responses racing, and the
- * slowest — not the newest — could land last. Every call aborts its
- * predecessor, and an aborted request is not an error to report.
+ * slowest — not the newest — could land last. Every call gives up its
+ * predecessor, and a request given up is not an error to report.
  *
  * @param {string} url        Request URL; refetches whenever it changes.
  * @param {object} [options]
@@ -40,9 +98,10 @@ export const RefreshTickContext = createContext(0);
  * @param {function} [options.onData]       Extra handling for the raw payload.
  */
 export function useApi(url, { enabled = true, onData } = {}) {
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [raw, setRaw] = useState(null);
+  const [known] = useState(() => (enabled ? recall(url) : null));
+  const [rows, setRows] = useState(() => asRows(known));
+  const [total, setTotal] = useState(() => asTotal(known));
+  const [raw, setRaw] = useState(known);
   // Loading from the first render when a request is about to start. It used
   // to start false, so the first frame showed the empty state ("No data yet")
   // for a moment before the skeleton, and the page jumped twice.
@@ -52,7 +111,7 @@ export function useApi(url, { enabled = true, onData } = {}) {
   // result and not a failure.
   const [status, setStatus] = useState(0);
 
-  const controllerRef = useRef(null);
+  const requestRef = useRef(null);
   // Kept in a ref so a caller passing an inline arrow does not retrigger the
   // effect on every render.
   const onDataRef = useRef(onData);
@@ -63,29 +122,30 @@ export function useApi(url, { enabled = true, onData } = {}) {
   const run = useCallback(async () => {
     if (!enabled || !url) return;
 
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
+    requestRef.current?.leave();
+    const mine = request(url);
+    requestRef.current = mine;
+    const current = () => requestRef.current === mine;
 
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(url, { signal: controller.signal });
-      if (!controller.signal.aborted) setStatus(res.status ?? 0);
-      if (!res.ok) throw new Error(`API error ${res.status}`);
-      const data = await res.json();
-      if (controller.signal.aborted) return;
+      const { ok, status: code, data } = await mine.answer;
+      if (!current()) return;
+      setStatus(code);
+      if (!ok) throw new Error(`API error ${code}`);
+      remember(url, data);
       setRaw(data);
       setRows(asRows(data));
       setTotal(asTotal(data));
       onDataRef.current?.(data);
     } catch (err) {
-      if (err.name === "AbortError") return; // replaced on purpose
+      if (err.name === "AbortError" || !current()) return; // replaced on purpose
       console.error(err);
       setError(err.message || "Failed to fetch");
     } finally {
-      if (controllerRef.current === controller) {
-        controllerRef.current = null;
+      if (current()) {
+        requestRef.current = null;
         setLoading(false);
       }
     }
@@ -97,8 +157,14 @@ export function useApi(url, { enabled = true, onData } = {}) {
     run();
   }, [run, tick]);
 
-  // Abort whatever is in flight when the panel goes away.
-  useEffect(() => () => controllerRef.current?.abort(), []);
+  // Nobody is waiting any more when the panel goes away.
+  useEffect(
+    () => () => {
+      requestRef.current?.leave();
+      requestRef.current = null;
+    },
+    []
+  );
 
   return { rows, total, raw, loading, error, status, refetch: run };
 }

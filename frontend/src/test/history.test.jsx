@@ -157,10 +157,13 @@ describe("HistoryView", () => {
     expect(screen.queryByText("0 events")).not.toBeInTheDocument();
   });
 
-  it("breaks the line at the gap and shades it", async () => {
+  it("draws no bar where there is no data, and brackets the gap", async () => {
     const { container } = render(<HistoryView />);
     await screen.findByRole("slider");
-    expect(container.querySelectorAll('[data-series="line"]')).toHaveLength(2);
+    // One closed shape per day with events, less the unfinished one.
+    const bars = [...container.querySelectorAll('[data-series="days"], [data-series="broken"]')].map((p) => p.getAttribute("d"));
+    expect(bars.join("").match(/z/g)).toHaveLength(days.length - AUG_GAP.length - 1);
+    expect(container.querySelectorAll('[data-series="today"]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-series="empty"]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-series="incident"]')).toHaveLength(INCIDENTS.length);
   });

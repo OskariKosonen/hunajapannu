@@ -75,6 +75,9 @@ export const TimelineIcon = (p) => (
 export const ArrowRightIcon = (p) => (
   <Svg {...p}><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></Svg>
 );
+export const ArrowLeftIcon = (p) => (
+  <Svg {...p}><path d="M19 12H5M11 18l-6-6 6-6" /></Svg>
+);
 export const PanelLeftIcon = (p) => (
   <Svg {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></Svg>
 );

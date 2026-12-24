@@ -1,9 +1,8 @@
 import { memo, useId, useState } from "react";
-import Panel from "./ui/Panel";
 import Button from "./ui/Button";
+import IpLink from "./ui/IpLink";
 import { ErrorNotice } from "./ui/states";
 import { useIpProfile, noProfileMessage } from "../hooks/useIpProfile";
-import { useOpenIp } from "../hooks/useIpLink";
 import { attackerStory } from "../lib/attackerStory";
 import { formatDate } from "../lib/format";
 
@@ -12,33 +11,32 @@ import { formatDate } from "../lib/format";
  *
  * For someone who found an address in their own logs. The answer is given
  * here, in place: most addresses people check have never been seen, and
- * opening a drawer to say so would be a lot of motion for a no.
+ * opening a page to say so would be a lot of motion for a no.
  */
 
 const Answer = ({ text }) => {
   const { ip, state, profile, error } = useIpProfile(text);
-  const openIp = useOpenIp();
 
-  if (state === "loading") return <p className="text-sm text-fg-subtle">Looking…</p>;
+  if (state === "loading") return <p className="text-fg-subtle">Looking…</p>;
   if (state === "error") return <ErrorNotice>Lookup failed: {error}</ErrorNotice>;
   if (profile) {
     return (
       <>
-        <p className="text-sm text-fg">{attackerStory(profile)}</p>
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-fg-subtle">
-            {profile.last_seen ? `Last seen ${formatDate(profile.last_seen)}.` : ""}
-          </span>
-          <Button onClick={() => openIp?.(ip)}>Open its profile</Button>
-        </div>
+        <p>{attackerStory(profile)}</p>
+        <p className="mt-1.5 text-fg-muted">
+          {profile.last_seen ? `Last seen ${formatDate(profile.last_seen)}. ` : ""}
+          <IpLink ip={ip} className="inline-flex min-h-8 items-center">
+            Everything it did
+          </IpLink>
+        </p>
       </>
     );
   }
   const { title, text: detail } = noProfileMessage(state, ip);
   return (
     <>
-      <p className="text-sm text-fg">{title}</p>
-      <p className="mt-1 text-sm text-fg-muted">{detail}</p>
+      <p>{title}</p>
+      <p className="mt-1 text-fg-muted">{detail}</p>
     </>
   );
 };
@@ -52,17 +50,13 @@ const IpCheck = ({ value, onCheck, className = "" }) => {
   const [text, setText] = useState(value);
 
   return (
-    <Panel
-      title="Check an address"
-      description="Found an IP address in your own logs? See whether it has been here."
-      className={className}
-    >
+    <div className={className}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           onCheck(text.trim());
         }}
-        className="flex gap-2"
+        className="flex max-w-xl items-end gap-4"
       >
         <label htmlFor={inputId} className="sr-only">
           IP address to check
@@ -78,21 +72,17 @@ const IpCheck = ({ value, onCheck, className = "" }) => {
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck="false"
-          className="h-9 min-w-0 flex-1 rounded-md border border-line bg-surface-2 px-3 font-mono text-sm text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none"
+          className="mono h-12 min-w-0 flex-1 border-b-[1.5px] border-line-strong bg-transparent !text-base text-fg placeholder:text-fg-subtle focus:border-honey focus:outline-none"
         />
-        <Button type="submit" variant="primary" size="md" disabled={!text.trim()}>
+        <Button type="submit" size="md" disabled={!text.trim()}>
           Check
         </Button>
       </form>
       {/* Always present, so a screen reader hears the answer when it lands. */}
-      <div role="status">
-        {value && (
-          <div className="mt-3 border-t border-line pt-3">
-            <Answer key={value} text={value} />
-          </div>
-        )}
+      <div role="status" className="mt-5 max-w-[44em]">
+        {value && <Answer key={value} text={value} />}
       </div>
-    </Panel>
+    </div>
   );
 };
 

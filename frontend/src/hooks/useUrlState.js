@@ -1,28 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { goTo, replaceParams } from "../lib/nav";
 
-/**
- * Changes several query parameters as one step in the history.
- *
- * For jumps that cross components: opening a profile from inside a session
- * swaps two parameters, and a search from the command palette lands in a view
- * that may already be mounted with its own copy of the state. The popstate
- * event is what every useUrlState already listens to for Back, so they all
- * re-read the address bar.
- *
- * @param {object} changes  Parameter -> value; null or "" removes it.
- */
-export function goTo(changes) {
-  const params = new URLSearchParams(window.location.search);
-  for (const [key, value] of Object.entries(changes)) {
-    if (value == null || value === "") params.delete(key);
-    else params.set(key, value);
-  }
-  const qs = params.toString();
-  const next = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
-  if (next === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
-  window.history.pushState(null, "", next);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-}
+export { goTo };
 
 /**
  * Keeps a piece of UI state in the query string.
@@ -57,20 +36,9 @@ export function useUrlState(key, fallback = "", { push = false } = {}) {
   const update = useCallback(
     (next) => {
       setValue(next);
-      const params = new URLSearchParams(window.location.search);
-      if (next === fallback || next === "" || next == null) {
-        params.delete(key);
-      } else {
-        params.set(key, next);
-      }
-      const qs = params.toString();
-      const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
-      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      if (push && nextUrl !== current) {
-        window.history.pushState(null, "", nextUrl);
-      } else {
-        window.history.replaceState(null, "", nextUrl);
-      }
+      const changes = { [key]: next === fallback ? null : next };
+      if (push) goTo(changes);
+      else replaceParams(changes);
     },
     [key, fallback, push]
   );

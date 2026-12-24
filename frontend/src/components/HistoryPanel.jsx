@@ -2,7 +2,7 @@ import { memo, useMemo, useState } from "react";
 import Panel from "./ui/Panel";
 import SegmentedControl from "./ui/SegmentedControl";
 import { EmptyState, ErrorNotice } from "./ui/states";
-import HistoryChart from "./HistoryChart";
+import YearChart from "./figures/YearChart";
 import { useMediaQuery } from "../hooks/useApi";
 import { formatNumber } from "../lib/format";
 import { METRICS, RANGES, countOf, formatDay, formatFullDay, incidentOn, runsOf, sliceRange } from "../lib/history";
@@ -84,10 +84,7 @@ const Key = ({ days, today, hasIncidents }) => (
     )}
     {days[days.length - 1]?.day === today && (
       <span className={KEY_TEXT}>
-        <svg width="16" height="12" aria-hidden="true">
-          <path d="M0 6h16" stroke="rgb(var(--accent))" strokeWidth="1.5" strokeDasharray="3 3" />
-        </svg>{" "}
-        Today so far
+        <span className="h-3 w-1.5 border border-accent" aria-hidden="true" /> Today so far
       </span>
     )}
   </div>
@@ -165,7 +162,8 @@ const HistoryPanel = ({
       ) : (
         <>
           <Readout day={shown} today={today} metric={metric} incident={incidentOn(incidents, shown.day)} />
-          <HistoryChart
+          <YearChart
+            axis
             days={days}
             metric={metric}
             today={today}

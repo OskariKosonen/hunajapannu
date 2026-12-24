@@ -1,21 +1,21 @@
 import { cx } from "../../lib/cx";
 
 const VARIANTS = {
-  primary:
-    "bg-accent text-accent-fg border-accent hover:bg-accent/90 disabled:hover:bg-accent font-semibold",
-  secondary:
-    "bg-surface-2 text-fg border-line-strong hover:bg-surface-3 hover:border-fg-subtle/60",
-  ghost: "bg-transparent text-fg-muted border-transparent hover:bg-surface-2 hover:text-fg",
+  // One per page: the thing to do here.
+  primary: "border-transparent bg-fg font-medium text-canvas hover:bg-honey disabled:hover:bg-fg",
+  secondary: "border-line-strong text-fg hover:border-honey hover:text-honey",
+  // Reads as a link and sits in a sentence's place.
+  ghost: "border-transparent px-0 link",
 };
 
 const SIZES = {
-  sm: "h-7 px-2.5 text-xs gap-1.5",
-  md: "h-9 px-3.5 text-sm gap-2",
+  sm: "min-h-11 px-4 text-sm gap-2 nav:min-h-10",
+  md: "min-h-12 px-[1.35rem] text-base gap-2",
 };
 
 const base =
-  "inline-flex items-center justify-center rounded-md border whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
+  "inline-flex items-center justify-center rounded-md border whitespace-nowrap transition-colors duration-100 disabled:cursor-not-allowed disabled:border-line disabled:bg-transparent disabled:text-fg-subtle";
 
 /** Button classes, shared by <Button> and by links that should look like one. */
 export const buttonClass = ({ variant = "secondary", size = "sm", className = "" } = {}) =>
-  cx(base, VARIANTS[variant], SIZES[size], className);
+  cx(base, SIZES[size], VARIANTS[variant], className);

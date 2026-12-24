@@ -1,30 +1,28 @@
 import { memo } from "react";
+import { attackerParams } from "../../lib/pages";
+import { goTo, hrefFor } from "../../lib/nav";
+import { isPlainClick } from "./plainClick";
 import { cx } from "../../lib/cx";
-import { useOpenIp } from "../../hooks/useIpLink";
 
 /**
- * An address that opens its profile. A real link (?ip=...), so it can be
- * copied or opened in a new tab; a plain click opens the drawer in place.
+ * An address, or one of its visits, that opens the attacker's page.
  *
- * pointer-events-auto is for the phone cards in DataTable, where the row's
- * own button lies over the content and only links stay reachable.
+ * <IpLink ip={row.src_ip} />
+ * <IpLink ip={row.src_ip} session={row.session_id}>5 commands</IpLink>
  */
-const IpLink = ({ ip, className = "", children }) => {
-  const openIp = useOpenIp();
-  if (!ip) return null;
+const IpLink = ({ ip, session, className = "", children }) => {
+  if (!ip && !session) return null;
+  const changes = attackerParams({ ip, session });
   return (
     <a
-      href={`/?ip=${encodeURIComponent(ip)}`}
-      title={`Everything recorded about ${ip}`}
+      href={hrefFor(changes)}
+      title={ip && !session ? `Everything recorded about ${ip}` : undefined}
       onClick={(e) => {
-        if (!openIp || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        if (!isPlainClick(e)) return;
         e.preventDefault();
-        openIp(ip);
+        goTo(changes);
       }}
-      className={cx(
-        "pointer-events-auto font-mono text-info underline-offset-2 hover:underline focus-visible:underline",
-        className
-      )}
+      className={cx("link tabular-nums", className)}
     >
       {children ?? ip}
     </a>

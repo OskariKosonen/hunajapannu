@@ -132,7 +132,6 @@ const OriginsPanel = ({
         error={isAsn ? asnError : countriesError}
         errorLabel={isAsn ? "Failed to load networks" : "Failed to load countries"}
         emptyTitle={isAsn && search ? "No networks match that search." : "No origin data yet."}
-        maxHeight="none"
         fillsPage
       />
     </Panel>

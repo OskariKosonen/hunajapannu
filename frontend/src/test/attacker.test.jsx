@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import App from "../App";
-import AttackerDrawer from "../components/AttackerDrawer";
-import DataTable from "../components/ui/DataTable";
-import IpLink from "../components/ui/IpLink";
+import AttackerPage from "../views/AttackerPage";
 import OriginsView from "../views/OriginsView";
 import { attackerStory } from "../lib/attackerStory";
 import { isPrivateIp, parseIp } from "../lib/ip";
@@ -214,129 +212,137 @@ const stubFetch = (profiles = {}, rest = () => []) => {
   return requested;
 };
 
-describe("AttackerDrawer", () => {
-  beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
-  afterEach(() => vi.restoreAllMocks());
+const EVENTS = [
+  { timestamp: T0, src_ip: "1.2.3.4", username: null, password: null, command: null, country_iso: "BR", tags: [] },
+  { timestamp: after(1000), src_ip: "1.2.3.4", username: "root", password: "123456", command: null, country_iso: "BR", tags: [] },
+  { timestamp: after(3000), src_ip: "1.2.3.4", username: null, password: null, command: "uname -a", country_iso: "BR", tags: ["T1082"] },
+];
+const VISIT = (id) => ({
+  session: { session_id: id, src_ip: "1.2.3.4", country_iso: "BR", duration_ms: 3000, events: 3, truncated: false },
+  events: EVENTS,
+});
+const answersFor = (u) => {
+  const visit = u.match(/\/sessions\/([a-z0-9]+)$/)?.[1];
+  if (visit) return VISIT(visit);
+  if (u.includes("/latest")) return [{ ...EVENTS[1], session_id: "abc123" }];
+  if (u.includes("/creds")) return { rows: [{ username: "root", password: "123456", total: 194, unique_ips: 47, first_seen: T0 }], total: 1 };
+  if (u.includes("/payload-hosts")) {
+    return { rows: [
+      { host: "9.8.7.6", urls: ["http://9.8.7.6/x.sh"], url_count: 1, first_seen: T0, last_seen: T0 },
+      { host: "5.5.5.5", urls: ["http://5.5.5.5/x.sh"], url_count: 1, first_seen: T0, last_seen: T0 },
+    ], total: 2 };
+  }
+  return [];
+};
 
-  it("leads with the story and says what the figures cover", async () => {
-    stubFetch({ "1.2.3.4": FULL });
-    render(<AttackerDrawer text="1.2.3.4" onClose={() => {}} onOpenSession={() => {}} />);
-    expect(await screen.findByText(/^In its newest 20,000 events, this address in Brazil/)).toBeInTheDocument();
+describe("the attacker's page", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const heading = () => screen.findByRole("heading", { level: 1 });
+
+  it("answers who it is, and says what the figures cover", async () => {
+    stubFetch({ "1.2.3.4": FULL }, answersFor);
+    render(<AttackerPage ip="1.2.3.4" session="" />);
+    expect(screen.getByText("Who is 1.2.3.4?")).toBeInTheDocument();
+    await waitFor(async () => expect(await heading()).toHaveTextContent(/^An address in Brazil .*newest 20,000 events/));
     expect(screen.getByText(/a plus means at least that many/)).toBeInTheDocument();
     // A capped count is a floor.
-    expect(screen.getByText("20,000+")).toBeInTheDocument();
-    expect(screen.getByText(/shared with 692 other addresses/)).toBeInTheDocument();
+    expect(screen.getAllByText("900+", { selector: "dd" })).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Example Telecom" })).toHaveAttribute("href", expect.stringContaining("view=who&origins=asn&asn=64512&pick=asn%3A64512#networks"));
+  });
+
+  it("shows the visit with the most in it, and says where its traces lead", async () => {
+    stubFetch({ "1.2.3.4": { ...FULL, recent_sessions: [
+      { session_id: "newest", started_at: after(9000), ended_at: after(9500), logins: 1, commands: 0 },
+      { session_id: "abc123", started_at: T0, ended_at: after(3000), logins: 1, commands: 1 },
+    ] } }, answersFor);
+    render(<AttackerPage ip="1.2.3.4" session="" />);
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+    expect(await screen.findByText("Gets in with this login")).toBeInTheDocument();
+    expect(await screen.findByText(/47 addresses have tried the same one since/)).toBeInTheDocument();
     // Live malware: never clickable, never whole.
-    expect(screen.getByText("hxxp://9.8.7[.]6/x.sh")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "9.8.7[.]6" })).toHaveAttribute("href", expect.stringContaining("pick=host%3A9.8.7.6"));
+    expect(await screen.findByText(/One other server has handed out one with the same name: 5\.5\.5\[\.\]5/)).toBeInTheDocument();
+    expect(screen.getByText(/692 other addresses have the same fingerprint/)).toBeInTheDocument();
   });
 
-  it("leaves out the sections it has nothing for", async () => {
+  it("changes visits in place and keeps the address in the link", async () => {
+    window.history.replaceState(null, "", "/?session=abc123");
+    stubFetch({ "1.2.3.4": { ...FULL, recent_sessions: [
+      { session_id: "newest", started_at: after(9000), ended_at: after(9500), logins: 1, commands: 0 },
+      { session_id: "abc123", started_at: T0, ended_at: after(3000), logins: 1, commands: 1 },
+    ] } }, answersFor);
+    render(<AttackerPage ip="" session="abc123" />);
+    const [newest, asked] = await screen.findAllByRole("tab");
+    expect(asked).toHaveAttribute("aria-selected", "true");
+    const before = window.history.length;
+    fireEvent.click(newest);
+    expect(newest).toHaveAttribute("aria-selected", "true");
+    expect(new URLSearchParams(window.location.search).get("session")).toBe("newest");
+    expect(new URLSearchParams(window.location.search).get("ip")).toBe("1.2.3.4");
+    expect(window.history.length).toBe(before);
+  });
+
+  it("leaves out the parts it has nothing for", async () => {
     stubFetch({ "203.0.113.9": profile() });
-    render(<AttackerDrawer text="203.0.113.9" onClose={() => {}} onOpenSession={() => {}} />);
-    await screen.findByText(/connected once/);
-    expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
-  });
-
-  it("opens one of its sessions", async () => {
-    stubFetch({ "1.2.3.4": FULL });
-    const onOpenSession = vi.fn();
-    render(<AttackerDrawer text="1.2.3.4" onClose={() => {}} onOpenSession={onOpenSession} />);
-    fireEvent.click(await screen.findByRole("button", { name: /1 login, 3 commands/ }));
-    expect(onOpenSession).toHaveBeenCalledWith("abc123");
+    render(<AttackerPage ip="203.0.113.9" session="" />);
+    await waitFor(async () => expect(await heading()).toHaveTextContent(/connected once/));
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Found another address in your own logs?"]);
   });
 
   it("tells never seen, not an address, and failed apart", async () => {
     const requested = stubFetch({ "1.1.1.1": 503 });
-    const { unmount } = render(<AttackerDrawer text="8.8.4.4" onClose={() => {}} />);
-    expect(await screen.findByText("8.8.4.4 has never connected to this honeypot.")).toBeInTheDocument();
+    const { unmount } = render(<AttackerPage ip="8.8.4.4" session="" />);
+    await waitFor(async () => expect(await heading()).toHaveTextContent(/has never been here/));
     unmount();
-    const second = render(<AttackerDrawer text="1.1.1.1" onClose={() => {}} />);
-    expect(await screen.findByText(/failed to load this address/i)).toBeInTheDocument();
+    const second = render(<AttackerPage ip="1.1.1.1" session="" />);
+    await waitFor(async () => expect(await heading()).toHaveTextContent("This address could not be looked up."));
     second.unmount();
-    render(<AttackerDrawer text="'; DROP TABLE" onClose={() => {}} />);
-    expect(screen.getByText("That is not an IP address.")).toBeInTheDocument();
+    render(<AttackerPage ip="'; DROP TABLE" session="" />);
+    expect(await heading()).toHaveTextContent("That is not an IP address.");
     expect(requested).toHaveLength(2); // nonsense is not sent
   });
-});
 
-describe("addresses as links", () => {
-  const columns = [{ key: "ip", header: "Source", primary: true, render: (r) => <IpLink ip={r.ip} /> }];
-  const realMatchMedia = window.matchMedia;
-  afterEach(() => { window.matchMedia = realMatchMedia; });
-  const table = (onRowClick) => (
-    <DataTable columns={columns} rows={[{ ip: "1.2.3.4" }]} onRowClick={onRowClick} rowLabel={() => "Open row"} />
-  );
-
-  it("does not open the row when the link in it is used", () => {
-    const onRowClick = vi.fn();
-    render(table(onRowClick));
-    const link = screen.getByRole("link", { name: "1.2.3.4" });
-    expect(link).toHaveAttribute("href", "/?ip=1.2.3.4");
-    link.addEventListener("click", (e) => e.preventDefault()); // jsdom cannot navigate
-    fireEvent.click(link);
-    fireEvent.keyDown(link, { key: "Enter" });
-    expect(onRowClick).not.toHaveBeenCalled();
-    fireEvent.click(link.closest("td"));
-    fireEvent.keyDown(link.closest("tr"), { key: "Enter" });
-    expect(onRowClick).toHaveBeenCalledTimes(2);
-  });
-
-  it("keeps the link out of the card's button on a phone", () => {
-    window.matchMedia = (query) => ({ ...realMatchMedia(query), matches: query.includes("max-width") });
-    const onRowClick = vi.fn();
-    render(table(onRowClick));
-    const button = screen.getByRole("button", { name: "Open row" });
-    expect(within(button).queryByRole("link")).toBeNull();
-    expect(screen.getByRole("link", { name: "1.2.3.4" }).closest("button, [role=button]")).toBeNull();
-    fireEvent.click(button);
-    expect(onRowClick).toHaveBeenCalledTimes(1);
+  it("says plainly that a visit is not there", async () => {
+    global.fetch = vi.fn(async () => ({ ok: false, status: 404 }));
+    render(<AttackerPage ip="" session="gone" />);
+    await waitFor(async () => expect(await heading()).toHaveTextContent("No visit is stored under this link."));
+    expect(screen.queryByText(/API error/)).toBeNull();
   });
 });
 
-describe("the profile in the app", () => {
-  const event = { timestamp: T0, src_ip: "1.2.3.4", dest_port: 22, username: "root", password: "x", command: null, session_id: "abc123", country_iso: "CN" };
-  const rest = (u) => {
-    if (u.includes("/sessions/")) return { session: { session_id: "abc123", src_ip: "1.2.3.4", events: 1 }, events: [{ ...event, tags: [] }] };
-    if (u.includes("/latest")) return [event];
-    return [];
-  };
+describe("the attacker's page in the app", () => {
   beforeEach(() => {
-    window.history.replaceState(null, "", "/?view=activity");
-    stubFetch({ "1.2.3.4": FULL }, rest);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    window.history.replaceState(null, "", "/");
+    stubFetch({ "1.2.3.4": FULL }, answersFor);
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("opens from the live feed without opening the session", async () => {
+  it("opens from the feed, names itself in the tab, and Back returns", async () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("link", { name: "1.2.3.4" }));
-    expect(await screen.findByRole("dialog", { name: "Attacker profile" })).toBeInTheDocument();
-    expect(window.location.search).toBe("?view=activity&ip=1.2.3.4");
+    expect(window.location.search).toBe("?ip=1.2.3.4");
+    expect(await screen.findByText("Who is 1.2.3.4?")).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe("1.2.3.4"));
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(await screen.findByText(/^A Raspberry Pi in Finland/)).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe("Hunajapannu.fi"));
   });
 
-  it("goes to a session and back, one dialog at a time", async () => {
-    window.history.replaceState(null, "", "/?view=activity&ip=1.2.3.4");
-    render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: /1 login, 3 commands/ }));
-    expect(await screen.findByRole("dialog", { name: "Session timeline" })).toBeInTheDocument();
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(await screen.findByRole("dialog", { name: "Attacker profile" })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(window.location.search).toBe("?view=activity");
-    expect(document.body.style.overflow).not.toBe("hidden");
-  });
-
-  it("replaces a session with its attacker, and Back undoes it in one step", async () => {
+  it("opens a shared link to a visit, and Back leads to the front page", async () => {
     window.history.replaceState(null, "", "/?session=abc123");
     render(<App />);
-    const dialog = await screen.findByRole("dialog", { name: "Session timeline" });
-    fireEvent.click(await within(dialog).findByRole("link", { name: "1.2.3.4" }));
-    expect(await screen.findByRole("dialog", { name: "Attacker profile" })).toBeInTheDocument();
-    expect(window.location.search).toBe("?ip=1.2.3.4");
-    window.history.back();
-    expect(await screen.findByRole("dialog", { name: "Session timeline" })).toBeInTheDocument();
+    expect(await screen.findByText("Who is 1.2.3.4?")).toBeInTheDocument();
+    expect(await screen.findByText("Gets in with this login")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(window.location.search).toBe("");
   });
 });
 
@@ -358,7 +364,7 @@ describe("Check an address", () => {
 
     check("1.2.3.4:51234");
     expect(await screen.findByText(/^In its newest 20,000 events/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open its profile" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Everything it did" })).toHaveAttribute("href", expect.stringContaining("ip=1.2.3.4"));
     expect(new URLSearchParams(window.location.search).get("check")).toBe("1.2.3.4:51234");
 
     check("8.8.4.4");

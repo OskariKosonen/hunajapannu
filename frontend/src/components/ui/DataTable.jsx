@@ -1,216 +1,247 @@
-import { memo } from "react";
+import { Fragment, memo } from "react";
 import { cx } from "../../lib/cx";
 import { useMediaQuery } from "../../hooks/useApi";
+import { hrefFor } from "../../lib/nav";
+import { isPlainClick } from "./plainClick";
 import { EmptyState, ErrorNotice, Skeleton } from "./states";
 
 /**
- * The one table. Sticky header, numbers right-aligned in tabular figures,
- * optional click-through rows, and its own loading, empty and error states.
+ * The one table: hairlines, sentence-case headers, tabular figures, no box and
+ * never a scroll box. Its own loading, empty and error states.
  *
- * Below the md breakpoint the same column config renders as stacked cards: a
- * five-column nowrap table on a 390px phone is a side-scrolling strip, and the
- * site is mostly opened from LinkedIn, i.e. on a phone.
+ * <DataTable label="Files" columns={COLUMNS} rows={page.shown} rowKey={(r) => r.sha256}
+ *            loading={api.loading} error={api.error} onRetry={api.refetch} skeletonRows={25} />
+ *
+ * Below 768 px a row is two or three lines and no labels. Each column says
+ * where it goes with `phone`:
+ *   "title"  the first line, on the left
+ *   "line"   a further line under it, on the left (the default)
+ *   "aside"  on the right, one per line, in the order of the columns
+ *   "hide"   not at all
+ * A figure that needs its unit without a header gets it from `phoneRender`.
+ *
+ * Opening a row: give `open` and mark one column `opens`. That cell becomes
+ * the row's link, which is what Tab reaches and a screen reader names; a click
+ * anywhere else in the row does the same thing for the mouse. Links inside
+ * other cells answer for themselves.
  *
  * @param {Array<{
  *   key: string,
  *   header: React.ReactNode,
+ *   render?: (row, index) => React.ReactNode,
  *   align?: "left"|"right",
- *   mono?: boolean,
- *   nowrap?: boolean,
- *   className?: string,
- *   headerClassName?: string,
- *   render?: (row: any, index: number) => React.ReactNode,
- *   width?: string,         // fixes the column width (switches to table-layout: fixed)
- *   primary?: boolean,      // the card's headline on mobile
- *   hideOnMobile?: boolean,
+ *   mono?: boolean, nowrap?: boolean,
+ *   width?: string,       // any width at all switches to table-layout: fixed
+ *   className?: string,   // text colour and such, "text-fg" unless given
+ *   opens?: boolean,
+ *   phone?: "title"|"line"|"aside"|"hide",
+ *   phoneRender?: (row, index) => React.ReactNode,
  * }>} columns
- * @param {(row: any) => React.ReactNode} [renderCard]  Replaces the generic
- *   label/value card on mobile, for rows that read better as a sentence.
- * @param {string} [maxHeight]  Scroll inside the table past this height.
- *   "none" lets the table run the page's length instead, with its header
- *   sticking under the top bar: a scroll box inside a scrolling page is
- *   easy to get stuck in.
+ * @param {string} [label]       The table's name for a screen reader.
+ * @param {(row) => { changes: object, hash?: string, label?: string, go: () => void }
+ *         | { onClick: () => void, label?: string } | null} [open]
+ *   `changes` are query parameters, for a real address; `go` navigates to it.
+ * @param {(row) => boolean} [isPicked]  Draws the row's title in honey.
+ * @param {(row) => React.ReactNode} [renderDetail]  A full-width line under a row, or null.
+ * @param {number} [skeletonRows]  Rows to hold the height of while loading: as
+ *   many as will arrive, or whatever comes next is shoved off the screen.
  */
 const DataTable = ({
   columns,
   rows,
   rowKey,
+  label,
   loading = false,
   error = "",
-  errorLabel = "Failed to load",
+  errorLabel = "Could not load this",
+  onRetry,
   emptyTitle = "No data yet.",
   emptyHint,
-  onRowClick,
-  rowLabel,
+  open,
+  isPicked,
+  renderDetail,
   rowClassName,
-  maxHeight = "28rem",
-  renderCard,
   skeletonRows = 6,
-  // For a long table that runs the page's length: hold a screenful while it
-  // loads. Six placeholder rows gave way to twenty-five real ones, and whatever
-  // came next was shoved off the screen.
-  fillsPage = false,
   className = "",
 }) => {
-  const isMobile = useMediaQuery("(max-width: 767px)");
-  const scrolls = maxHeight !== "none";
+  const isPhone = useMediaQuery("(max-width: 767px)");
   const keyOf = (row, i) => (rowKey ? rowKey(row, i) : i);
-  const cell = (col, row, i) => (col.render ? col.render(row, i) : row[col.key] ?? "—");
 
-  // Table rows keep their row semantics; they are focusable and Enter opens
-  // them, and the label rides along as a title. A link inside a row (an
-  // address) answers for itself, so events that start in one are left alone.
-  const fromLink = (e) => e.target !== e.currentTarget && e.target.closest?.("a, button");
-  const clickProps = (row) =>
-    onRowClick
-      ? {
-          onClick: (e) => {
-            if (!fromLink(e)) onRowClick(row);
-          },
-          onKeyDown: (e) => {
-            if ((e.key === "Enter" || e.key === " ") && !fromLink(e)) {
-              e.preventDefault();
-              onRowClick(row);
-            }
-          },
-          tabIndex: 0,
-          title: rowLabel ? rowLabel(row) : undefined,
-        }
-      : {};
-
-  let body;
   if (rows.length === 0) {
-    if (error) {
-      body = (
-        <div className="p-4">
-          <ErrorNotice>{errorLabel}: {error}</ErrorNotice>
-        </div>
-      );
-    } else if (loading) {
-      // Hold the table's full height while it loads, so the rows arriving do
-      // not push everything below the panel down the page.
-      body = (
-        <div style={{ minHeight: scrolls ? maxHeight : fillsPage ? "100vh" : undefined }}>
-          <Skeleton rows={skeletonRows} className="p-4" />
-        </div>
-      );
-    } else {
-      body = <EmptyState title={emptyTitle} hint={emptyHint} />;
-    }
-    return <div className={className}>{body}</div>;
-  }
-
-  if (isMobile) {
-    const primary = columns.find((c) => c.primary) || columns[0];
-    const rest = columns.filter((c) => c !== primary && !c.hideOnMobile);
     return (
-      <div
-        className={cx("divide-y divide-line", scrolls && "overflow-y-auto custom-scrollbar", className)}
-        style={scrolls ? { maxHeight } : undefined}
-      >
-        {rows.map((row, i) => (
-          <div
-            key={keyOf(row, i)}
-            className={cx("relative px-4 py-3", onRowClick && "hover:bg-surface-2", rowClassName?.(row))}
-          >
-            {/* The card's button lies over the content instead of wrapping it:
-                a button may not contain a link, and the address is one. */}
-            {onRowClick && (
-              <button
-                type="button"
-                onClick={() => onRowClick(row)}
-                aria-label={rowLabel ? rowLabel(row) : "Open"}
-                className="absolute inset-0 h-full w-full focus-visible:-outline-offset-2"
-              />
-            )}
-            <div className={cx("space-y-1.5", onRowClick && "pointer-events-none relative")}>
-              {renderCard ? (
-                renderCard(row, i)
-              ) : (
-                <>
-                  <div className={cx("text-sm text-fg break-words", primary.mono && "font-mono")}>
-                    {cell(primary, row, i)}
-                  </div>
-                  {rest.map((col) => (
-                    <div key={col.key} className="flex items-baseline justify-between gap-3 text-xs">
-                      <span className="text-fg-subtle shrink-0">{col.header}</span>
-                      <span
-                        className={cx(
-                          "text-fg-muted text-right min-w-0 break-words tabular-nums",
-                          col.mono && "font-mono"
-                        )}
-                      >
-                        {cell(col, row, i)}
-                      </span>
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
-          </div>
-        ))}
+      <div className={className}>
+        {error ? (
+          <ErrorNotice onRetry={onRetry} className="py-7">
+            {errorLabel}: {error}
+          </ErrorNotice>
+        ) : loading ? (
+          <Skeleton rows={skeletonRows} rowClassName="h-[76px] md:h-12" />
+        ) : (
+          <EmptyState title={emptyTitle} hint={emptyHint} />
+        )}
       </div>
     );
   }
 
+  const cell = (col, row, i, action) => {
+    const render = (isPhone && col.phoneRender) || col.render;
+    const content = render ? render(row, i) : row[col.key] ?? "—";
+    if (!col.opens || !action) return content;
+    if (!action.changes) {
+      return (
+        <button type="button" onClick={action.onClick} aria-label={action.label} className="link text-left">
+          {content}
+        </button>
+      );
+    }
+    return (
+      <a
+        href={hrefFor(action.changes, action.hash)}
+        aria-label={action.label}
+        onClick={(e) => {
+          if (!isPlainClick(e)) return;
+          e.preventDefault();
+          action.go();
+        }}
+        className="link"
+      >
+        {content}
+      </a>
+    );
+  };
+
+  // The whole row for a mouse. A link in it has already done its own thing.
+  const rowClick = (action) =>
+    action
+      ? (e) => {
+          if (e.target.closest("a, button, summary") || window.getSelection()?.toString()) return;
+          (action.go ?? action.onClick)();
+        }
+      : undefined;
+  const lit = (row) => Boolean(isPicked?.(row));
+
+  if (isPhone) {
+    const place = (col) => col.phone ?? (col.primary ? "title" : "line");
+    const title = columns.find((c) => place(c) === "title") ?? columns[0];
+    const lines = columns.filter((c) => c !== title && place(c) === "line");
+    const asides = columns.filter((c) => c !== title && place(c) === "aside");
+    // Tables that have not said where things go keep a label beside each figure.
+    const labelled = !columns.some((c) => c.phone);
+    return (
+      <ul aria-label={label} className={cx("divide-y divide-line", className)}>
+        {rows.map((row, i) => {
+          const action = open?.(row);
+          return (
+            <li key={keyOf(row, i)} onClick={rowClick(action)} className={cx("py-3 text-sm", rowClassName?.(row))}>
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <div
+                    className={cx(
+                      "text-base [overflow-wrap:anywhere]",
+                      title.mono && "mono",
+                      lit(row) ? "text-honey" : "text-fg"
+                    )}
+                  >
+                    {cell(title, row, i, action)}
+                  </div>
+                  {lines.map((col) => (
+                    <div
+                      key={col.key}
+                      className={cx(
+                        "[overflow-wrap:anywhere]",
+                        labelled && "flex justify-between gap-4 tabular-nums",
+                        col.mono && "mono",
+                        col.className ?? "text-fg-muted"
+                      )}
+                    >
+                      {labelled && <span className="shrink-0 text-fg-subtle">{col.header}</span>}
+                      {labelled ? <span className="min-w-0 text-right">{cell(col, row, i, action)}</span> : cell(col, row, i, action)}
+                    </div>
+                  ))}
+                </div>
+                {asides.length > 0 && (
+                  <div className="shrink-0 text-right tabular-nums">
+                    {asides.map((col) => (
+                      <div key={col.key} className={cx("leading-[25px]", col.className ?? "text-fg-muted")}>
+                        {cell(col, row, i, action)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {renderDetail?.(row)}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
   // Any fixed width switches the table to fixed layout, so one long unbroken
-  // command cannot push the numeric columns off the edge.
+  // command cannot push the figures off the edge.
   const fixed = columns.some((c) => c.width);
 
   return (
-    <div
-      className={cx(scrolls && "overflow-auto custom-scrollbar", className)}
-      style={scrolls ? { maxHeight } : undefined}
-    >
-      <table className={cx("w-full text-sm", fixed && "table-fixed")}>
-        <thead className={cx("sticky z-10 bg-surface", scrolls ? "top-0" : "top-14")}>
-          <tr>
-            {columns.map((col) => (
-              <th
-                key={col.key}
-                scope="col"
-                style={col.width ? { width: col.width } : undefined}
+    <table aria-label={label} className={cx("w-full text-sm", fixed && "table-fixed", className)}>
+      <thead>
+        <tr>
+          {columns.map((col) => (
+            <th
+              key={col.key}
+              scope="col"
+              style={col.width ? { width: col.width } : undefined}
+              className={cx(
+                "whitespace-nowrap border-b border-line-strong py-2.5 pr-5 font-normal text-fg-subtle last:pr-0",
+                col.align === "right" ? "text-right" : "text-left"
+              )}
+            >
+              {col.header}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, i) => {
+          const action = open?.(row);
+          const detail = renderDetail?.(row);
+          return (
+            <Fragment key={keyOf(row, i)}>
+              <tr
+                onClick={rowClick(action)}
                 className={cx(
-                  "border-b border-line px-4 py-2 text-2xs font-medium uppercase tracking-wider text-fg-subtle whitespace-nowrap first:pl-4 sm:first:pl-5 last:pr-4 sm:last:pr-5",
-                  col.align === "right" ? "text-right" : "text-left",
-                  col.headerClassName
+                  "border-b border-line transition-colors duration-100 last:border-b-0 hover:bg-surface-2",
+                  action && "cursor-pointer",
+                  detail && "border-b-0",
+                  rowClassName?.(row)
                 )}
               >
-                {col.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line/70">
-          {rows.map((row, i) => (
-            <tr
-              key={keyOf(row, i)}
-              className={cx(
-                "transition-colors hover:bg-surface-2",
-                onRowClick && "cursor-pointer focus-visible:bg-surface-2 focus-visible:outline-none",
-                rowClassName?.(row)
+                {columns.map((col) => (
+                  <td
+                    key={col.key}
+                    className={cx(
+                      "py-3 pr-5 align-top last:pr-0",
+                      col.align === "right" && "text-right",
+                      col.mono && "mono [overflow-wrap:anywhere]",
+                      col.nowrap && "whitespace-nowrap",
+                      lit(row) && (col.phone === "title" || col.primary) ? "text-honey" : (col.className ?? "text-fg")
+                    )}
+                  >
+                    {cell(col, row, i, action)}
+                  </td>
+                ))}
+              </tr>
+              {detail && (
+                <tr className="border-b border-line last:border-b-0">
+                  <td colSpan={columns.length} className="pb-4">
+                    {detail}
+                  </td>
+                </tr>
               )}
-              {...clickProps(row)}
-            >
-              {columns.map((col) => (
-                <td
-                  key={col.key}
-                  className={cx(
-                    "px-4 py-2 align-top first:pl-4 sm:first:pl-5 last:pr-4 sm:last:pr-5",
-                    col.align === "right" ? "text-right tabular-nums" : "text-left",
-                    col.mono && "font-mono text-[0.8125rem]",
-                    col.nowrap && "whitespace-nowrap",
-                    col.className ?? "text-fg"
-                  )}
-                >
-                  {cell(col, row, i)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+            </Fragment>
+          );
+        })}
+      </tbody>
+    </table>
   );
 };
 

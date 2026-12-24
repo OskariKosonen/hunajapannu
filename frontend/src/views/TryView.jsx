@@ -98,13 +98,9 @@ const TryView = ({ onOpenSession, onNavigate }) => {
 
   return (
     <div className="space-y-4">
-      <section aria-labelledby="try-title" className="pt-1">
-        <h2 id="try-title" className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">
-          Try it yourself
-        </h2>
-        <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-fg-muted sm:text-base sm:leading-relaxed">
-          Log in to a made-up server and run what the bots run. After every step you see how often they have done the
-          same on the real honeypot.
+      <section aria-label="About the simulation" className="pt-1">
+        <p className="max-w-3xl text-lede text-fg-muted">
+          After every step you see how often bots have done the same on the real honeypot.
         </p>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-fg-muted">
           <span className="font-medium text-fg">This is a simulation inside this page.</span> Nothing you type runs

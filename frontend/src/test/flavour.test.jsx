@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
-  EMPTY_STATES,
   DEVTOOLS_MESSAGES,
   printConsoleBanner,
   watchForDevTools,
@@ -20,14 +19,6 @@ const setViewport = ({ inner, outer }) => {
  */
 describe("flavour", () => {
   afterEach(() => vi.restoreAllMocks());
-
-  it("gives every empty state a line and a useful hint", () => {
-    for (const [key, v] of Object.entries(EMPTY_STATES)) {
-      expect(v.line, key).toBeTruthy();
-      expect(v.hint, key).toBeTruthy();
-      expect(v.line).not.toBe(v.hint);
-    }
-  });
 
   it("prints the console banner without throwing", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});

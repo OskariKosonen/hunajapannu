@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import AreaSparkline from "../components/common/AreaSparkline";
+import { axisTicks } from "../lib/axis";
 import PasswordAnatomy from "../components/PasswordAnatomy";
 import ConcentrationPanel from "../components/ConcentrationPanel";
 import ClientsPanel from "../components/ClientsPanel";
@@ -14,17 +14,14 @@ const noop = () => {};
 
 describe("chart axis", () => {
   it("does not leave half the plot empty above the peak", () => {
-    // A peak of 2,258 used to get an axis to 5,000.
-    const { container } = render(<AreaSparkline data={[{ label: "a", value: 2258 }]} />);
-    const labels = [...container.querySelectorAll("text")].map((t) => t.textContent);
-    expect(labels).toContain("2,500");
-    expect(labels).not.toContain("5,000");
+    // 1/2/5 steps alone put a peak of 2,258 on an axis to 5,000.
+    expect(axisTicks(2258).at(-1)).toBeLessThanOrEqual(2500);
+    expect(axisTicks(2258).length).toBeLessThanOrEqual(6);
   });
 
   it("keeps ticks whole for tiny counts", () => {
-    const { container } = render(<AreaSparkline data={[{ label: "a", value: 3 }]} />);
-    const labels = [...container.querySelectorAll("text")].map((t) => t.textContent);
-    expect(labels.filter((l) => /\./.test(l))).toEqual([]);
+    expect(axisTicks(3)).toEqual([0, 1, 2, 3]);
+    expect(axisTicks(0)).toEqual([0, 1]);
   });
 });
 

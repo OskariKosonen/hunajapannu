@@ -191,7 +191,6 @@ const CommandsPanel = ({
         error={commandsError}
         errorLabel="Failed to load commands"
         emptyTitle={filtered ? "No commands match the current search or filter." : "No command statistics yet."}
-        maxHeight="none"
         fillsPage
       />
     </Panel>
