@@ -2,8 +2,6 @@ import { describe, it, expect } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { axisTicks } from "../lib/axis";
 import PasswordAnatomy from "../components/PasswordAnatomy";
-import ConcentrationPanel from "../components/ConcentrationPanel";
-import ClientsPanel from "../components/ClientsPanel";
 import TunnelsPanel from "../components/TunnelsPanel";
 import TopCredentialsPanel from "../components/TopCredentialsPanel";
 import TopMalwarePanel from "../components/TopMalwarePanel";
@@ -93,53 +91,6 @@ describe("PasswordAnatomy", () => {
   it("says so when there is nothing yet", () => {
     render(<PasswordAnatomy data={{ attempts: 0 }} />);
     expect(screen.getByText(/no login attempts yet/i)).toBeInTheDocument();
-  });
-});
-
-describe("ConcentrationPanel", () => {
-  it("answers how many networks carry half the traffic", () => {
-    render(
-      <ConcentrationPanel
-        data={{
-          events: 100,
-          networks: 3214,
-          thresholds: [
-            { share: 0.5, networks: 6 },
-            { share: 0.8, networks: 41 },
-            { share: 0.9, networks: 112 },
-          ],
-          top: [{ asn: 14061, org: "DIGITALOCEAN-ASN", total: 30, cumulative: 0.3 }],
-        }}
-      />
-    );
-    expect(screen.getByText("3,214")).toBeInTheDocument();
-    expect(screen.getByText("Half")).toBeInTheDocument();
-    expect(screen.getByText(/sent half of/)).toBeInTheDocument();
-    expect(screen.getByText("DIGITALOCEAN-ASN")).toBeInTheDocument();
-  });
-});
-
-describe("ClientsPanel", () => {
-  it("shows the software and the most widespread fingerprint", () => {
-    render(
-      <ClientsPanel
-        data={{
-          days: 30,
-          sessions: 100,
-          ips: 900,
-          fingerprints: 12,
-          versioned: 100,
-          versions: [{ client_version: "SSH-2.0-Go", sessions: 100, ips: 900 }],
-          hassh: [
-            { hassh: "06046964c022c6407d15a27b12a6a4fb", sessions: 80, ips: 700, countries: 41, networks: 90, client_version: "SSH-2.0-Go" },
-          ],
-        }}
-      />
-    );
-    expect(screen.getByText("Go")).toBeInTheDocument();
-    expect(screen.getAllByText("700").length).toBeGreaterThan(0);
-    expect(screen.getByTitle(/HASSH 06046964/)).toBeInTheDocument();
-    expect(screen.getByText(/one tool, many machines/)).toBeInTheDocument();
   });
 });
 

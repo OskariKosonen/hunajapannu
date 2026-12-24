@@ -45,6 +45,10 @@
   --data: 35 154 112; /* #239A70 5.2 */
   --data-2: 26 107 80; /* #1A6B50 2.9 */
   --data-3: 28 74 58; /* #1C4A3A 1.8 */
+  /* The map has six shades: these, and the three above in the middle. */
+  --map-1: 22 53 43; /* #16352B */
+  --map-5: 52 185 138; /* #34B98A */
+  --map-6: 123 227 191; /* #7BE3BF */
 
   --honey: 245 179 53; /* #F5B335 10.0 */
   --honey-deep: 217 150 31; /* the lid of the pot in the logo */

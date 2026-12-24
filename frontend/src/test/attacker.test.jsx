@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import App from "../App";
 import AttackerPage from "../views/AttackerPage";
-import OriginsView from "../views/OriginsView";
+import WhoPage from "../views/WhoPage";
 import { attackerStory } from "../lib/attackerStory";
 import { isPrivateIp, parseIp } from "../lib/ip";
 
@@ -348,7 +348,7 @@ describe("the attacker's page in the app", () => {
 
 describe("Check an address", () => {
   beforeEach(() => {
-    window.history.replaceState(null, "", "/?view=origins");
+    window.history.replaceState(null, "", "/?view=who");
     vi.spyOn(console, "error").mockImplementation(() => {});
     stubFetch({ "1.2.3.4": FULL });
   });
@@ -359,7 +359,7 @@ describe("Check an address", () => {
   };
 
   it("answers in place, whichever way it goes, and keeps the question in the url", async () => {
-    render(<OriginsView />);
+    render(<WhoPage />);
     expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
 
     check("1.2.3.4:51234");

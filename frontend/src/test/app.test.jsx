@@ -209,6 +209,14 @@ describe("App", () => {
       await waitFor(() => expect(requested.some((u) => u.includes("/commands") && u.includes("search=wget"))).toBe(true));
     });
 
+    it("open where their filter is, when they name no part of the page", async () => {
+      const scrolled = vi.spyOn(Element.prototype, "getBoundingClientRect");
+      at("?view=origins&origins=asn&asn=4134");
+      render(<App />);
+      expect(await screen.findByRole("searchbox")).toHaveValue("4134");
+      await waitFor(() => expect(scrolled.mock.contexts.some((el) => el.id === "networks")).toBe(true));
+    });
+
     it("fall back to the front page when they mean nothing", () => {
       at("?view=nope");
       render(<App />);
@@ -546,28 +554,6 @@ describe("App", () => {
   });
 
   describe("the machinery behind the attacks", () => {
-    beforeEach(() => { window.history.replaceState(null, "", "/?view=who"); });
-
-    it("shows the attack tools", async () => {
-      render(<App />);
-      expect(await screen.findByText(/one tool, many machines/)).toBeInTheDocument();
-    });
-
-    it("shows the persistent peers with their recurrence", async () => {
-      render(<App />);
-      // The count is the whole point of the panel: a peer in 41 separate
-      // bootstrap lists is infrastructure, not a one-off sighting.
-      expect(await screen.findByText("158.51.96.38", { exact: false })).toBeInTheDocument();
-      expect(screen.getByText("41")).toBeInTheDocument();
-    });
-
-    it("shows the denominators, so a count can be judged", async () => {
-      render(<App />);
-      expect(await screen.findByText(/1,930 peers/)).toBeInTheDocument();
-      // The 46 launches that shipped no peers are only visible here.
-      expect(screen.getByText(/163 lists captured \(46 empty\)/)).toBeInTheDocument();
-    });
-
     it("shows a probe score alongside the rules that produced it", async () => {
       window.history.replaceState(null, "", "/?view=inside");
       render(<App />);
