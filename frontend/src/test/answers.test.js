@@ -225,3 +225,41 @@ describe("every answer", () => {
     expect([a.who, a.guess, a.inside, a.left, a.running, a.now].map((x) => x.state)).toEqual(["ready", "ready", "missing", "ready", "ready", "ready"]);
   });
 });
+
+describe("the headings of the logins and the commands", () => {
+  const creds = {
+    total: 306292,
+    rows: [
+      { username: "admin", password: "admin123", total: "85434", unique_ips: "1345" },
+      { username: "root", password: "root", total: "5308", unique_ips: "3501" },
+      { username: "a", password: "b", total: "700", unique_ips: "300" },
+    ],
+  };
+  it("names the most common login, and the one tried by the most addresses", () => {
+    const a = A.pairHeading(creds);
+    expect(a.text).toBe("The most common login, admin / admin123, has been tried 85,434 times.");
+    expect(picked(a)[0].pick).toBe("cred:admin/admin123");
+    expect(a.detail).toBe("It came from 1,345 addresses. The one tried by the most addresses, 3,501 of them, is root / root.");
+  });
+  it("does not claim the second when a pair further down could beat it", () => {
+    const rows = creds.rows.map((r) => ({ ...r, total: "9000" }));
+    expect(A.pairHeading({ ...creds, rows }).detail).toBe("It came from 1,345 addresses.");
+    expect(A.pairHeading(null).state).toBe("missing");
+  });
+
+  const commands = { rows: [{ command: "uname", total: "362379", unique_ips: "437" }], counts: { T1105: 160, T1098: 108 }, allTotal: 20000 };
+  it("says how many commands there are, and how many can be searched", () => {
+    expect(A.commandHeading(commands, { uniqueCommands: 424257 })).toMatchObject({
+      text: "One command has been run 362,379 times, by 437 addresses.",
+      detail: "424,257 different commands recorded. The 20,000 run most can be searched here.",
+    });
+    expect(A.commandHeading({ ...commands, allTotal: 30 }).detail).toBe("30 different commands recorded.");
+    expect(A.commandHeading(null).state).toBe("missing");
+  });
+  it("counts the techniques that change something, out of all that were counted", () => {
+    expect(A.techniqueHeading(commands).text).toBe("Of 20,000 commands, 160 use a download program and 108 touch who can log in.");
+    expect(A.techniqueHeading({ allTotal: 20000, counts: { T1105: 1 } }).text).toBe("Of 20,000 commands, 1 uses a download program.");
+    expect(A.techniqueHeading({ allTotal: 20000, counts: { T1105: 0 } }).state).toBe("changed");
+    expect(A.techniqueHeading(undefined).state).toBe("missing");
+  });
+});

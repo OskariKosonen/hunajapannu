@@ -20,6 +20,8 @@
  *   clientHeading(clients), fingerprintHeading(clients)      /clients
  *   peerHeading(peers)                                /peers
  *   usernameHeading(anatomy), lengthHeading(anatomy)  /creds/anatomy
+ *   pairHeading(creds)                                /creds, unfiltered
+ *   commandHeading(commands), techniqueHeading(commands)     /commands, unfiltered
  *   probeHeading(probes, limit)                       /probes, and the limit asked for
  *   relayHeading(tunnels)                             /tunnels
  *   oldFilesHeading(files), serversHeading(hosts)     need every row: limit=1000, limit=200
@@ -197,6 +199,22 @@ export function lengthHeading(anatomy) {
   return ready("lengths", say`The most common length is ${long}, in ${share(top.attempts, anatomy.attempts)}% of guesses.`);
 }
 
+export function pairHeading(creds) {
+  const rows = creds?.rows ?? [];
+  const top = rows[0];
+  if (!top) return missing("pairs", say`The logins they try, most tried first.`);
+  // An address counts once however often it tries, so a pair not in this list
+  // has fewer addresses than the last row has tries.
+  const widest = rows.reduce((a, b) => (Number(b.unique_ips) > Number(a.unique_ips) ? b : a));
+  const certain = rows.length >= Number(creds.total) || Number(widest.unique_ips) >= Number(rows.at(-1).total);
+  const name = (r) => `${r.username || "(no username)"} / ${r.password || "(no password)"}`;
+  const detail =
+    widest === top || !certain
+      ? `It came from ${plural(top.unique_ips, "address", "addresses")}.`
+      : `It came from ${plural(top.unique_ips, "address", "addresses")}. The one tried by the most addresses, ${n(widest.unique_ips)} of them, is ${name(widest)}.`;
+  return ready("pairs", say`The most common login, ${{ text: name(top), pick: pickKey("cred", top) }}, has been tried ${n(top.total)} times.`, detail);
+}
+
 /* ------------------------------------------------------------------------ */
 /* Inside                                                                    */
 /* ------------------------------------------------------------------------ */
@@ -222,6 +240,28 @@ export function insideAnswer(commands) {
     "inside",
     note ? say`Their most common command ${lowerFirst(note)}.` : say`They have run one command ${n(top.total)} times.`,
     note ? `It has been run ${n(top.total)} times.` : ""
+  );
+}
+
+/** `summary` knows how many there are; the endpoint stops at the 20,000 run most. */
+export function commandHeading(commands, summary) {
+  const top = commands?.rows?.[0];
+  if (!top) return missing("commands", say`The commands they run, most run first.`);
+  const listed = num(commands.allTotal) ?? 0;
+  const all = Math.max(num(summary?.uniqueCommands) ?? 0, listed);
+  const detail = `${plural(all, "different command")} recorded.${listed && listed < all ? ` The ${n(listed)} run most can be searched here.` : ""}`;
+  return ready("commands", say`One command has been run ${n(top.total)} times, by ${plural(top.unique_ips, "address", "addresses")}.`, all ? detail : "");
+}
+
+export function techniqueHeading(commands) {
+  const all = num(commands?.allTotal);
+  const fetching = num(commands?.counts?.T1105);
+  if (!all || fetching === null) return missing("techniques", say`What the commands are for.`);
+  const access = num(commands.counts.T1098) ?? 0;
+  if (!fetching || all < 100) return changed("techniques", say`What ${plural(all, "command")} are for.`);
+  return ready(
+    "techniques",
+    say`Of ${n(all)} commands, ${n(fetching)} ${fetching === 1 ? "uses" : "use"} a download program${access ? ` and ${n(access)} ${access === 1 ? "touches" : "touch"} who can log in` : ""}.`
   );
 }
 

@@ -1,8 +1,38 @@
 /**
- * The k-anonymous password lookup, shared by the password check and the login
- * on the Try it page. See components/PasswordCheck.jsx for why it works this
- * way.
+ * What passwords are made of, and the k-anonymous lookup shared by the password
+ * check and the login on the Try it page. See components/PasswordCheck.jsx for
+ * why the lookup works the way it does.
  */
+
+/**
+ * The shapes /creds/anatomy counts, in the order it checks them, so every
+ * password is exactly one of them. `among` finishes "Yellow ones …".
+ */
+export const PASSWORD_KINDS = [
+  { id: "same", label: "The username again", example: "admin / admin", among: "repeat the username" },
+  { id: "digits", label: "Digits only", example: "123456", among: "are digits only" },
+  { id: "letters", label: "Letters only", example: "password, qwerty", among: "are letters only" },
+  { id: "mixed", label: "A mix", example: "admin123, P@ssw0rd", among: "mix letters, digits and symbols" },
+  { id: "empty", label: "No password", example: "an empty string", among: "have no password" },
+];
+
+/** The kind of one login, by the same rules as the API's. */
+export function passwordKind({ username, password }) {
+  if (!password) return "empty";
+  if (password === username) return "same";
+  if (/^[0-9]+$/.test(password)) return "digits";
+  return /^[A-Za-z]+$/.test(password) ? "letters" : "mixed";
+}
+
+/** The length at which the running total of attempts first reaches half. */
+export function medianLength(lengths, attempts) {
+  let running = 0;
+  for (const { length, attempts: n } of lengths) {
+    running += n;
+    if (running * 2 >= attempts) return length;
+  }
+  return null;
+}
 
 // Three characters, not HIBP's five: the prefix has to be sized to the corpus.
 export const PREFIX_LENGTH = 3;

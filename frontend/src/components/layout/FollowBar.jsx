@@ -30,12 +30,13 @@ const FollowBar = ({ page }) => {
   const elsewhere = pick?.places.filter((p) => p.view !== page.id) ?? [];
 
   return (
-    // Always there, so that a screen reader hears it fill.
-    <div role="status">
-      {pick && (
-        <>
-          {/* Room for the bar under the footer. */}
-          <div className="h-28 sm:h-16" aria-hidden="true" />
+    <>
+      {/* Room for the bar under the footer. Like the footer it is a new one on
+          every page: kept, it would jump when a long page gives way to a short one. */}
+      {pick && <div key={page.id} className="h-28 sm:h-16" aria-hidden="true" />}
+      {/* Always there, so that a screen reader hears it fill. */}
+      <div role="status">
+        {pick && (
           <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-honey bg-surface-2">
             <div className="wrap flex min-h-16 flex-wrap items-center gap-x-7 gap-y-0.5 py-2 text-sm">
               <span className="min-w-0 truncate text-lg font-medium text-honey">
@@ -54,9 +55,9 @@ const FollowBar = ({ page }) => {
               </span>
             </div>
           </div>
-        </>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 };
 

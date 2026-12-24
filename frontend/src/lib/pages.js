@@ -69,7 +69,11 @@ const PAGE_PARAMS = [
  * has the filter and names no part of the page lands there, and not above it:
  * links from before the pages had parts are like that.
  */
-const FILTER_ANCHORS = { who: { check: "check", asn: "networks", country: "networks", origins: "networks" } };
+const FILTER_ANCHORS = {
+  who: { check: "check", asn: "networks", country: "networks", origins: "networks" },
+  guess: { cred: "pairs" },
+  inside: { cmd: "commands", tag: "commands" },
+};
 
 export const filterAnchor = (id, params) =>
   Object.entries(FILTER_ANCHORS[id] ?? {}).find(([key]) => params.get(key))?.[1] ?? "";

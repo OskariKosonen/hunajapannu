@@ -2,10 +2,12 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { clearApiCache } from "../hooks/useApi";
+import { startOver } from "../lib/shell/visit";
 
 afterEach(() => {
   cleanup();
   clearApiCache();
+  startOver();
 });
 
 // jsdom has the function and only complains that it does nothing.
