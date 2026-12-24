@@ -21,8 +21,7 @@
  */
 
 import { contextSentences, loginPhrase, timePhrase } from "./attackerStory";
-import { countryInProse, formatNumber } from "./format";
-import { formatDay } from "./history";
+import { countryInProse, formatLongDate, formatNumber } from "./format";
 import { isPrivateIp } from "./ip";
 import { plural, say, textOf } from "./parts";
 import { pickKey } from "./pickKey";
@@ -89,7 +88,7 @@ function visitor(p, who, when) {
 
 /** Only the newest events were read: identity first, then what they show. */
 function capped(p, who) {
-  const since = p.first_seen ? ` that has been coming since ${formatDay(p.first_seen.slice(0, 10))}` : "";
+  const since = p.first_seen ? ` that has been coming since ${formatLongDate(p.first_seen)}` : "";
   const did = p.logins ? loginPhrase(p) : `connected ${times(p.sessions)}`;
   const ran = p.commands ? `ran ${plural(p.commands, "command")}` : "ran no command";
   return answer(

@@ -33,6 +33,8 @@ export function useShowMore(rows, { step = 25, resetKey = "", total, searchable 
   const needed = rows.length > 0 && (shown.length < rows.length || all > rows.length);
   return {
     shown,
+    // How many rows there will be, for the space to keep while they load.
+    limit: count,
     footer: needed
       ? {
           shown: shown.length,

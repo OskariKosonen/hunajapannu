@@ -28,3 +28,19 @@ describe("a page file that is gone after a deploy", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("scrolling to the place a search result names", () => {
+  it("is not called off by the key press that chose it", async () => {
+    const { scrollWhenReady } = await import("../lib/nav");
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    let target = null;
+    Object.defineProperty(document.documentElement, "scrollHeight", { value: 5000, configurable: true });
+    // As on the site: from a handler further in, with the event still to
+    // reach the window.
+    document.body.addEventListener("keydown", () => scrollWhenReady(() => target), { once: true });
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    target = 900;
+    await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 900, behavior: "instant" }));
+    vi.restoreAllMocks();
+  });
+});

@@ -32,7 +32,9 @@ function readRoute() {
     ip,
     session,
     lost,
-    key: lost ? "lost" : ip || session ? `attacker:${ip || session}` : view,
+    // A visit without its address is looked up by the page itself, and picking
+    // another of the same attacker's visits is not another page.
+    key: lost ? "lost" : ip ? `attacker:${ip}` : session ? "visit" : view,
     hash: window.location.hash.slice(1) || (lost || ip || session ? "" : filterAnchor(view, params)),
   };
 }

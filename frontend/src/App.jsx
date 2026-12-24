@@ -9,7 +9,7 @@ import ErrorBoundary from "./components/common/ErrorBoundary";
 import HomePage from "./views/HomePage";
 import NotFoundPage from "./views/NotFoundPage";
 import { lazyView, prefetchViews } from "./lib/lazyView";
-import { API, REFRESH_INTERVAL_MS } from "./lib/api";
+import { API, PAGE_SIZE, REFRESH_INTERVAL_MS } from "./lib/api";
 import { PAGES, attackerParams, pageById } from "./lib/pages";
 import { goTo } from "./lib/nav";
 import { useApi, buildUrl, RefreshTickContext } from "./hooks/useApi";
@@ -58,7 +58,9 @@ function Shell() {
   // Newest event, for the header's live or stale line, and the shell's own
   // canary: if this fails and has never succeeded, the API is down rather than
   // one endpoint misbehaving.
-  const pulseApi = useApi(buildUrl(API.LATEST_EVENTS, { limit: 1 }));
+  // The front page shows the newest event as well, so there both read it from
+  // the one request: two gave two ages for the same thing.
+  const pulseApi = useApi(buildUrl(API.LATEST_EVENTS, { limit: page.id === "overview" && !attacker ? PAGE_SIZE.EVENTS : 1 }));
   const lastEventAt = pulseApi.rows[0]?.timestamp ?? null;
   const apiDown = Boolean(pulseApi.error) && pulseApi.rows.length === 0;
 

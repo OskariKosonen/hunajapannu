@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import ErrorBoundary from "../components/common/ErrorBoundary";
 import CommandsTable from "../components/CommandsTable";
 import CommandText from "../components/CommandText";
 import TechniqueList from "../components/TechniqueList";
 import PasswordCheck from "../components/PasswordCheck";
 import { describeProbe } from "../lib/probeRules";
-
-
+import { sha256Hex } from "../lib/passwords";
 
 describe("ErrorBoundary", () => {
   it("contains a crashing panel and leaves siblings rendered", () => {
@@ -21,6 +20,16 @@ describe("ErrorBoundary", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent("Could not show this part: Top commands.");
     expect(screen.getByText("sibling survived")).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it("offers a reload when a part's file did not arrive", () => {
+    // React keeps the failed download, so trying again in place cannot work.
+    const Gone = () => { throw new TypeError("Failed to fetch dynamically imported module: /assets/WhoPage-1.js"); };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<ErrorBoundary name="Who attacks"><Gone /></ErrorBoundary>);
+    expect(screen.getByRole("alert")).toHaveTextContent("This part did not load: Who attacks.");
+    expect(screen.getByRole("button", { name: "Load the page again" })).toBeInTheDocument();
     vi.restoreAllMocks();
   });
 
@@ -52,7 +61,7 @@ describe("CommandsTable", () => {
     answer([]);
     render(<CommandsTable />);
     expect(screen.getByText(/Uses a download program/)).toBeInTheDocument();
-    expect(await screen.findByText("No command matches that.")).toBeInTheDocument();
+    expect(await screen.findByText("None of the most run commands matches that.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show every technique" }));
     expect(window.location.search).toBe("?cmd=x");
   });
@@ -120,6 +129,21 @@ describe("describeProbe", () => {
 });
 
 describe("PasswordCheck", () => {
+  it("does not show one password's answer under another", async () => {
+    let answer;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((resolve) => (answer = resolve))));
+    const hash = await sha256Hex("123456");
+    render(<PasswordCheck endpoint="/range" />);
+    fireEvent.click(screen.getByRole("button", { name: "123456" }));
+    await waitFor(() => expect(answer).toBeDefined());
+    fireEvent.change(screen.getByLabelText("Password to check"), { target: { value: "another" } });
+    await act(async () => {
+      answer({ ok: true, status: 200, json: async () => ({ results: [{ suffix: hash.slice(3), pairs: 1, attempts: 42, usernames: ["root"] }] }) });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.queryByText(/Seen 42 times/)).toBeNull();
+  });
+
   // sha256("123456") = 8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92
   const HASH = "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92";
   const props = {

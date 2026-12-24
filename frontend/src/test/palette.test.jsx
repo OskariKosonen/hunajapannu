@@ -122,9 +122,12 @@ describe("searchSite", () => {
     expect(items[1].params).toMatchObject({ view: "guess", cred: "root", cmd: null });
   });
 
-  it("uses the old views while the shell only has those", () => {
-    const old = searchSite("wget", { views: [{ id: "overview", label: "Overview" }, { id: "commands", label: "Commands" }], techniques: [] });
-    expect(old[0].items[0].params.view).toBe("commands");
+  it("opens a country on the map and a payload on its servers", () => {
+    const first = (q) => search(q).flatMap((g) => g.items).find((i) => ["country", "file"].includes(i.kind));
+    expect(first("netherlands")).toMatchObject({ label: "Netherlands", params: { view: "who", pick: "cc:NL" }, anchor: "map" });
+    expect(first("german").params.pick).toBe("cc:DE");
+    expect(first("loader.sh")).toMatchObject({ params: { view: "left", pick: "name:loader.sh" }, anchor: "servers" });
+    expect(first("uname -a")).toBeUndefined();
   });
 
   it("treats a query as text, not as a pattern", () => {

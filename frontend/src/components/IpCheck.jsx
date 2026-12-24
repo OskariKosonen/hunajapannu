@@ -49,6 +49,13 @@ const Answer = ({ text }) => {
 const IpCheck = ({ value, onCheck, className = "" }) => {
   const inputId = useId();
   const [text, setText] = useState(value);
+  // Follows the address bar, on Back for one, without the field being another
+  // field: that would drop the keyboard's place in the page.
+  const [followed, setFollowed] = useState(value);
+  if (value !== followed) {
+    setFollowed(value);
+    setText(value);
+  }
 
   return (
     <div className={className}>

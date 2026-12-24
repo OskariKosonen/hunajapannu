@@ -59,7 +59,7 @@ const RunningPage = () => {
       <Section
         id="changes"
         question="How do changes get out, and who hears about trouble?"
-        title="A bad deploy rolls itself back, and half an hour of silence raises an alarm."
+        title="A bad deploy rolls itself back, and silence raises an alarm within the hour."
       >
         <Operations />
       </Section>

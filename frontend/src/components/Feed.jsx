@@ -3,7 +3,7 @@ import IpLink from "./ui/IpLink";
 import { EmptyState, ErrorNotice, Skeleton } from "./ui/states";
 import { groupFeed } from "../lib/feed";
 import { PAGE_SIZE } from "../lib/api";
-import { countryFlag, formatEventTime, formatTimestamp } from "../lib/format";
+import { countryFlag, countryName, formatEventTime, formatTimestamp } from "../lib/format";
 import { networkName } from "../lib/networks";
 
 /**
@@ -33,7 +33,7 @@ const Feed = ({ api, limit = 3 }) => {
             <div className="min-w-0">
               <p>
                 <span aria-hidden="true">{countryFlag(g.country_iso)}</span> <IpLink ip={g.ip} className="inline-block" />{" "}
-                <span className="text-fg-muted">{[g.city, networkName(g.org)].filter(Boolean).join(", ")}</span>
+                <span className="text-fg-muted">{[g.city, countryName(g.country_iso), networkName(g.org)].filter(Boolean).join(", ")}</span>
               </p>
               <p className="text-fg-muted">{g.sentence}</p>
               {g.lastCommand ? (

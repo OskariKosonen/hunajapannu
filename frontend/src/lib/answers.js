@@ -54,6 +54,7 @@ import { describeCommand, summariseSession } from "./explain";
 import { countryInProse, formatClock, formatNumber } from "./format";
 import { fileVerdict } from "./files";
 import { formatDay } from "./history";
+import { networkName } from "./networks";
 import { INCIDENTS } from "./incidents";
 import { plural, say, textOf } from "./parts";
 import { pickKey } from "./pickKey";
@@ -115,17 +116,6 @@ export function whoAnswer({ concentration, topAsn, summary } = {}) {
     say`${{ text: `${n(half)} of ${n(networks)} networks`, filter: { kind: "networks", value: 0.5 } }} sent ${halfOf({ concentration, topAsn, summary }, half)}.`,
     detail
   );
-}
-
-const NETWORK_NAMES = {
-  "DIGITALOCEAN-ASN": "DigitalOcean",
-  "GOOGLE-CLOUD-PLATFORM": "Google Cloud",
-  "MICROSOFT-CORP-MSN-AS-BLOCK": "Microsoft",
-};
-/** The registry's name for a network, less its paperwork: "Chinanet", "DigitalOcean". */
-function networkName(org) {
-  if (!org) return "";
-  return NETWORK_NAMES[org] ?? org.replace(/-(?:ASN?|AS-BLOCK|AP)$/i, "").replace(/,? (?:Ltd|LLC|Inc|S\.A)\.?$/i, "");
 }
 
 export function countryHeading({ countries, summary } = {}) {
@@ -230,7 +220,7 @@ export function insideAnswer(commands) {
   if (part > 50) {
     return ready(
       "inside",
-      say`Mostly they ask ${{ text: "what kind of machine", filter: { kind: "technique", value: "T1082" } }} they have reached.`,
+      say`Their most common commands ask ${{ text: "what kind of machine", filter: { kind: "technique", value: "T1082" } }} they have reached.`,
       `${part}% of the ${n(runs)} times the ${n(rows.length)} most common commands were run.`
     );
   }
@@ -261,7 +251,8 @@ export function techniqueHeading(commands) {
   if (!fetching || all < 100) return changed("techniques", say`What ${plural(all, "command")} are for.`);
   return ready(
     "techniques",
-    say`Of ${n(all)} commands, ${n(fetching)} ${fetching === 1 ? "uses" : "use"} a download program${access ? ` and ${n(access)} ${access === 1 ? "touches" : "touch"} who can log in` : ""}.`
+    // The API lists this many at most, and says nothing about the rest.
+    say`Of the ${n(all)} most run commands, ${n(fetching)} ${fetching === 1 ? "uses" : "use"} a download program${access ? ` and ${n(access)} ${access === 1 ? "touches" : "touch"} who can log in` : ""}.`
   );
 }
 

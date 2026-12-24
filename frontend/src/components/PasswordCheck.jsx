@@ -98,15 +98,20 @@ const PasswordCheck = ({ endpoint, className = "" }) => {
   const [reveal, setReveal] = useState(false);
   const [state, setState] = useState({ status: "idle" });
   const prefix = usePrefix(value);
+  // Only the latest lookup may answer. An earlier one would otherwise put its
+  // "Yes. Seen 42 times." under a password it was not about.
+  const latest = useRef(0);
 
   const check = async (password) => {
     if (!password) return;
+    const mine = ++latest.current;
+    const settle = (next) => latest.current === mine && setState(next);
     setState({ status: "checking" });
     try {
       const { prefix: sent, candidates, hit } = await lookupPassword(endpoint, password);
-      setState({ status: "done", prefix: sent, candidates, hit });
+      settle({ status: "done", prefix: sent, candidates, hit });
     } catch (err) {
-      setState({ status: "error", message: err.message || "Lookup failed" });
+      settle({ status: "error", message: err.message || "Lookup failed" });
     }
   };
 
@@ -133,6 +138,7 @@ const PasswordCheck = ({ endpoint, className = "" }) => {
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);
+                latest.current += 1;
                 setState({ status: "idle" });
               }}
               autoComplete="off"

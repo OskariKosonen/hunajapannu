@@ -18,6 +18,17 @@ describe("buildUrl", () => {
 });
 
 describe("useApi", () => {
+  it("does not pass off old rows as the answer to a search that failed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async (url) => (String(url).includes("wget") ? { ok: false, status: 429 } : { ok: true, status: 200, json: async () => ({ rows: [{ command: "uname" }], total: 1 }) })));
+    const { result, rerender } = renderHook(({ url }) => useApi(url), { initialProps: { url: "/api/c" } });
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    rerender({ url: "/api/c?search=wget" });
+    await waitFor(() => expect(result.current.error).toMatch(/429/));
+    expect(result.current.rows).toEqual([]);
+    expect(result.current.total).toBe(0);
+  });
+
   beforeEach(() => { global.fetch = vi.fn(); });
   afterEach(() => { vi.restoreAllMocks(); });
 

@@ -252,7 +252,7 @@ describe("App", () => {
       // ~24 characters is what a crowded tab bar shows before truncating.
       at("?view=guess&cred=administrator123456");
       render(<App />);
-      await waitFor(() => expect(document.title).toMatch(/^“admini.*…” · Credentials$/));
+      await waitFor(() => expect(document.title).toMatch(/^“admini.*…” · Logins$/));
       expect(document.title.length).toBeLessThanOrEqual(24);
     });
   });

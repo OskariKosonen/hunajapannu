@@ -7,6 +7,7 @@ import { usePick, usePickFact } from "../../hooks/usePick";
 import { API } from "../../lib/api";
 import { credPick } from "../../lib/picks";
 import { formatNumber } from "../../lib/format";
+import { plural } from "../../lib/parts";
 import { PASSWORD_KINDS, passwordKind } from "../../lib/passwords";
 import { cx } from "../../lib/cx";
 
@@ -29,7 +30,7 @@ const PairCloud = ({ count = 26, limit = count, kind = "same", className = "min-
   const following = pick?.kind === "cred";
   const followed = following ? pairs.find((r) => isPicked(credPick(r.username, r.password))) : undefined;
   const shown = hovered ?? followed;
-  usePickFact("pairs", followed ? `Tried ${formatNumber(followed.total)} times from ${formatNumber(followed.unique_ips)} addresses.` : "");
+  usePickFact("pairs", followed ? `Tried ${plural(followed.total, "time")} from ${plural(followed.unique_ips, "address", "addresses")}.` : "");
 
   if (api.error && api.rows.length === 0) {
     return <ErrorNotice onRetry={api.refetch}>Could not load the logins: {api.error}</ErrorNotice>;
@@ -54,7 +55,7 @@ const PairCloud = ({ count = 26, limit = count, kind = "same", className = "min-
             <strong className="mono">
               {shown.username} / {shown.password}
             </strong>
-            tried {formatNumber(shown.total)} times from {formatNumber(shown.unique_ips)} addresses.
+            tried {plural(shown.total, "time")} from {plural(shown.unique_ips, "address", "addresses")}.
           </>
         ) : pairs.length > 0 ? (
           `The ${pairs.length} most used of ${formatNumber(api.total)} pairs. Yellow ones ${PASSWORD_KINDS.find((k) => k.id === kind)?.among}.`

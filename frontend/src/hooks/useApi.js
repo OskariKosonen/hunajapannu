@@ -112,6 +112,8 @@ export function useApi(url, { enabled = true, onData } = {}) {
   const [status, setStatus] = useState(0);
 
   const requestRef = useRef(null);
+  // The request the data on show is the answer to.
+  const answeredRef = useRef(known ? url : null);
   // Kept in a ref so a caller passing an inline arrow does not retrigger the
   // effect on every render.
   const onDataRef = useRef(onData);
@@ -135,6 +137,7 @@ export function useApi(url, { enabled = true, onData } = {}) {
       setStatus(code);
       if (!ok) throw new Error(`API error ${code}`);
       remember(url, data);
+      answeredRef.current = url;
       setRaw(data);
       setRows(asRows(data));
       setTotal(asTotal(data));
@@ -143,6 +146,13 @@ export function useApi(url, { enabled = true, onData } = {}) {
       if (err.name === "AbortError" || !current()) return; // replaced on purpose
       console.error(err);
       setError(err.message || "Failed to fetch");
+      // A refresh that fails leaves the last figures up. A search that fails
+      // must not: they are the answer to another question.
+      if (answeredRef.current !== url) {
+        setRaw(null);
+        setRows([]);
+        setTotal(0);
+      }
     } finally {
       if (current()) {
         requestRef.current = null;

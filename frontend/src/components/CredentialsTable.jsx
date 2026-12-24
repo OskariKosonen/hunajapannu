@@ -10,6 +10,7 @@ import { searchTitle, useTitleDetail } from "../hooks/useTitle";
 import { useUrlState } from "../hooks/useUrlState";
 import { API, PAGE_SIZE, SEARCH_DEBOUNCE_MS } from "../lib/api";
 import { formatDate, formatNumber } from "../lib/format";
+import { plural } from "../lib/parts";
 import { credPick } from "../lib/picks";
 
 const COLUMNS = [
@@ -60,7 +61,7 @@ const COLUMNS = [
 const CredentialsTable = ({ shownAbove = 0 }) => {
   const [search, setSearch] = useUrlState("cred");
   const debounced = useDebounced(search, SEARCH_DEBOUNCE_MS);
-  useTitleDetail(debounced ? searchTitle(debounced, "Credentials") : "");
+  useTitleDetail(debounced ? searchTitle(debounced, "Logins") : "");
 
   const api = useApi(buildUrl(API.CREDENTIALS, { limit: PAGE_SIZE.CREDS, search: debounced }));
   const topApi = useApi(buildUrl(API.CREDENTIALS, { limit: PAGE_SIZE.CREDS }));
@@ -76,7 +77,7 @@ const CredentialsTable = ({ shownAbove = 0 }) => {
   const above = topApi.rows.slice(0, shownAbove).some(lit);
   usePickFact(
     "login",
-    found && !above ? `Tried ${formatNumber(found.total)} times from ${formatNumber(found.unique_ips)} addresses.` : ""
+    found && !above ? `Tried ${plural(found.total, "time")} from ${plural(found.unique_ips, "address", "addresses")}.` : ""
   );
 
   const waiting = Boolean(missing && pickApi.loading && !found);

@@ -270,7 +270,7 @@ describe("the attacker's page", () => {
     expect(screen.getByText(/692 other addresses have the same fingerprint/)).toBeInTheDocument();
   });
 
-  it("changes visits in place and keeps the address in the link", async () => {
+  it("changes visits in place, on the same page", async () => {
     window.history.replaceState(null, "", "/?session=abc123");
     stubFetch({ "1.2.3.4": { ...FULL, recent_sessions: [
       { session_id: "newest", started_at: after(9000), ended_at: after(9500), logins: 1, commands: 0 },
@@ -283,7 +283,9 @@ describe("the attacker's page", () => {
     fireEvent.click(newest);
     expect(newest).toHaveAttribute("aria-selected", "true");
     expect(new URLSearchParams(window.location.search).get("session")).toBe("newest");
-    expect(new URLSearchParams(window.location.search).get("ip")).toBe("1.2.3.4");
+    // Nothing else moves in the address: with the attacker's in it, the next
+    // thing followed would have opened the page anew.
+    expect(new URLSearchParams(window.location.search).get("ip")).toBeNull();
     expect(window.history.length).toBe(before);
   });
 

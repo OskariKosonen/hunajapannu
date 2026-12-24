@@ -73,6 +73,7 @@ const FILTER_ANCHORS = {
   who: { check: "check", asn: "networks", country: "networks", origins: "networks" },
   guess: { cred: "pairs" },
   inside: { cmd: "commands", tag: "commands" },
+  left: { file: "files" },
 };
 
 export const filterAnchor = (id, params) =>

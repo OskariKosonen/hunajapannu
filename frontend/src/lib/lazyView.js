@@ -29,10 +29,18 @@ export function reloadOnce(error, { now = Date.now(), reload = () => window.loca
   return new Promise(() => {}); // Nothing more to show here.
 }
 
+/** A part of a page as a download of its own, fetched when it is needed. */
+export const lazyPart = (load) => lazy(() => load().catch(reloadOnce));
+
+/** A page. Like a part, and also fetched ahead by prefetchViews(). */
 export function lazyView(load) {
   loaders.push(load);
-  return lazy(() => load().catch(reloadOnce));
+  return lazyPart(load);
 }
+
+/** Whether an error means that a file did not arrive, in each browser's words. */
+export const isLoadError = (error) =>
+  /dynamically imported module|importing a module script failed|not a valid javascript mime type/i.test(error?.message ?? "");
 
 /** Fetches the rest once the page has settled, so opening a view is instant. */
 export function prefetchViews() {

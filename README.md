@@ -23,7 +23,7 @@ An SSH honeypot running on a Raspberry Pi at home since November 2025, plus the 
 
 ## CI/CD and monitoring
 
-- A push to `main` runs 283 integration checks against a real PostgreSQL 16 on a GitHub-hosted runner. If they pass, a self-hosted runner applies migrations, restarts the API and deploys the frontend.
+- A push to `main` runs 287 integration checks against a real PostgreSQL 16 on a GitHub-hosted runner. If they pass, a self-hosted runner applies migrations, restarts the API and deploys the frontend.
 - If the health check fails after a deploy, the code is rolled back automatically.
 - Migrations are checksummed and applied once. Editing one that already ran fails the deploy.
 - `/health` reports the age of the newest event and clock skew between the Pi and the server. A scheduled workflow polls it, because the likely failure is everything running but no data arriving.
@@ -68,7 +68,7 @@ curl 'https://hunajapannu.fi/api/public/cowrie/iocs?type=ips&hours=24&format=txt
 
 ## Testing and running locally
 
-283 integration checks in CI, plus 252 backend, 630 frontend and 61 forwarder unit tests.
+287 integration checks in CI, plus 260 backend, 638 frontend and 61 forwarder unit tests.
 
 ```sh
 tools/ci-local.sh                      # CI suite against a throwaway Postgres container

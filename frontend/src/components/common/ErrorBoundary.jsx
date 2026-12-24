@@ -1,5 +1,6 @@
 import { Component } from "react";
 import Button from "../ui/Button";
+import { isLoadError } from "../../lib/lazyView";
 
 /**
  * Keeps one misbehaving part from taking the page down with it.
@@ -25,6 +26,22 @@ class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children;
+
+    // React remembers a download that failed and fails again with it, so the
+    // only way to try again is to load the page.
+    if (isLoadError(this.state.error)) {
+      return (
+        <section role="alert" className="mt-10 max-w-[40em]">
+          <p className="text-xl font-medium text-danger">
+            {this.props.name ? `This part did not load: ${this.props.name}.` : "This part of the page did not load."}
+          </p>
+          <p className="mt-2 text-fg-muted">The connection may have dropped for a moment.</p>
+          <Button className="mt-5" onClick={() => window.location.reload()}>
+            Load the page again
+          </Button>
+        </section>
+      );
+    }
 
     return (
       <section role="alert" className="mt-10 max-w-[40em]">

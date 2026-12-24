@@ -24,7 +24,6 @@ import { describeCommand, summariseSession } from "../lib/explain";
 import { verdictText } from "../lib/files";
 import { fileOf } from "../lib/servers";
 import { countryFlag, countryName, formatDate, formatDuration, formatEventTime, formatNumber, formatTimestamp } from "../lib/format";
-import { replaceParams } from "../lib/nav";
 import { networkName } from "../lib/networks";
 import { credPick, pickKey } from "../lib/picks";
 import { clientFamily, OTHER_FAMILY } from "../lib/sshClients";
@@ -140,12 +139,6 @@ const Visits = ({ p, asked }) => {
   const telling = recent.reduce((a, b) => (b.commands > a.commands ? b : a), recent[0]);
   const [chosen, setChosen] = useUrlState("session");
   const id = chosen || asked || telling.session_id;
-  const choose = (next) => {
-    // With the address beside it, the link still means this attacker.
-    replaceParams({ ip: p.ip });
-    setChosen(next);
-  };
-
   // The chosen visit always has a tab, also when it is an old one.
   const listed = recent.slice(0, TABS);
   const own = recent.find((v) => v.session_id === id);
@@ -168,7 +161,7 @@ const Visits = ({ p, asked }) => {
           label="Visits"
           idPrefix="visit"
           value={id}
-          onChange={choose}
+          onChange={setChosen}
           className="mb-7 mt-6"
           tabs={tabbed.map((v) => ({
             id: v.session_id,
@@ -195,7 +188,7 @@ const Visits = ({ p, asked }) => {
             open={(v) => ({
               label: `Visit started ${formatEventTime(v.started_at)}`,
               onClick: () => {
-                choose(v.session_id);
+                setChosen(v.session_id);
                 document.getElementById("visit")?.scrollIntoView();
               },
             })}
@@ -482,7 +475,7 @@ const Attacker = ({ text, session }) => {
       {state === "unseen" && <Elsewhere ip={ip} />}
 
       <Section id="check" title="Found another address in your own logs?">
-        <IpCheck key={checked} value={checked} onCheck={setChecked} className="mt-5" />
+        <IpCheck value={checked} onCheck={setChecked} className="mt-5" />
       </Section>
     </>
   );
@@ -492,7 +485,7 @@ const Attacker = ({ text, session }) => {
 const ByVisit = ({ session }) => {
   const api = useApi(`${API.SESSIONS}/${encodeURIComponent(session)}`);
   const ip = api.raw?.session?.src_ip;
-  if (ip) return <Attacker text={ip} session={session} />;
+  if (ip) return <Attacker key={ip} text={ip} session={session} />;
 
   const gone = api.status === 404 || api.status === 400 || (api.raw && !ip);
   return (

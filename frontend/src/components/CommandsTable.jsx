@@ -103,9 +103,9 @@ const CommandsTable = () => {
         error={api.error}
         errorLabel="Could not load the commands"
         onRetry={api.refetch}
-        emptyTitle={search || technique ? "No command matches that." : "No commands have been recorded yet."}
+        emptyTitle={search || technique ? "None of the most run commands matches that." : "No commands have been recorded yet."}
         emptyHint={search && technique ? "The search looks only at commands with this technique." : undefined}
-        skeletonRows={25}
+        skeletonRows={page.limit}
         skeletonRowClass="h-[122px] md:h-[71px]"
       />
       {page.footer && <ListFooter {...page.footer} />}

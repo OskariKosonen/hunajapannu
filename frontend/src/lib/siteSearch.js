@@ -1,7 +1,9 @@
 import { shortTechniqueName } from "../hooks/useCatalogue";
 import { formatSpanOfDays } from "./history";
 import { INCIDENTS, KNOWN_GAPS } from "./incidents";
+import { countryName } from "./format";
 import { parseIp } from "./ip";
+import { pickKey } from "./pickKey";
 import { pageParams } from "./pages";
 import { GITHUB, LINKEDIN } from "./site";
 import { techniqueInfo } from "./techniqueNames";
@@ -72,8 +74,18 @@ const PAGE_WORDS = {
   running: "about project built data history status",
 };
 
-// Until the shell lists a new page, its old view has the same content.
-const FORMERLY = { who: "origins", guess: "credentials", inside: "commands", left: "malware", running: "about" };
+
+// Every country there is a name for, worked out the first time it is needed.
+let named;
+const countries = () => {
+  if (named) return named;
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  named = [...letters].flatMap((a) => [...letters].map((b) => ({ iso: a + b, name: countryName(a + b) })))
+    // An unknown code comes back as itself, and a retired one ("DD") as what
+    // it became, which is in the list already.
+    .filter((c) => c.name.length > 2 && !/^(?:EU|EZ|UN|QO|X[A-J]|ZZ)$/.test(c.iso) && new Intl.Locale(`und-${c.iso}`).maximize().region === c.iso);
+  return named;
+};
 
 export const incidentAnchor = (incident) => `incident-${incident.id}`;
 
@@ -137,8 +149,7 @@ export function searchSite(query, { views, techniques }) {
   const text = query.trim();
   const q = text.toLowerCase();
 
-  const idOf = (id) => (views.some((v) => v.id === id) ? id : (FORMERLY[id] ?? id));
-  const target = (id, extra) => ({ ...pageParams("overview"), view: id === "overview" ? null : idOf(id), ...extra });
+  const target = (id, extra) => ({ ...pageParams("overview"), view: id === "overview" ? null : id, ...extra });
 
   const viewItems = (
     q ? matching(views, q, (v) => Math.min(best([rank(v.label, q)]), wordRank(v.label, `${v.question ?? ""} ${PAGE_WORDS[v.id] ?? ""}`, q))) : views
@@ -202,6 +213,15 @@ export function searchSite(query, { views, techniques }) {
   const partOfHash = /^(?=.*\d)[0-9a-f]{8,63}$/.test(q) && !/^\d+$/.test(q);
   const fileItem = { id: "search-files", kind: "file", label: q, detail: isHash ? "Find this file" : "Search files", params: target("left", { file: q }), anchor: "files" };
 
+  // Both open what they name, followed: a country on the map, a file name on
+  // the servers that hand it out.
+  const countryItems = (q.length < 3 ? [] : matching(countries(), q, (c) => best([rank(c.name, q) === 0 ? 0 : -1])))
+    .slice(0, 3)
+    .map((c) => ({ id: `country-${c.iso}`, kind: "country", label: c.name, detail: "Country", params: target("who", { pick: pickKey("cc", c.iso) }), anchor: "map" }));
+  const payloadItems = /^[\w-]+(?:\.[\w-]+)*\.(?:sh|py|pl|elf|bin|exe|ps1|php|txt|x86(?:_64)?|arm\d*l?|aarch64|mips(?:el)?|i[56]86|tar|t?gz)$/i.test(text)
+    ? [{ id: "payload", kind: "file", label: text, detail: "Servers with a file of this name", params: target("left", { pick: pickKey("name", text) }), anchor: "servers" }]
+    : [];
+
   const network = networkQuery(q);
   const networkItem = {
     id: "search-networks", kind: "network", label: text, detail: "Search networks",
@@ -212,6 +232,8 @@ export function searchSite(query, { views, techniques }) {
   const couldBeNetwork = /^[\p{L}\p{N}][\p{L}\p{N}\s.,&'-]{2,60}$/u.test(text) && !/\s-/.test(text) && !ip && !isHash;
   const searchItems = text
     ? [
+        ...payloadItems,
+        ...countryItems,
         ...(network.sure ? [networkItem] : []),
         { id: "search-commands", kind: "commands", label: text, detail: "Search commands", params: target("inside", { cmd: text }), anchor: "commands" },
         { id: "search-credentials", kind: "credentials", label: text, detail: "Search credentials", params: target("guess", { cred: text }), anchor: "pairs" },

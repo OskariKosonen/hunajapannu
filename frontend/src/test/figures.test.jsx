@@ -72,6 +72,15 @@ describe("transcriptOf", () => {
 });
 
 describe("Transcript", () => {
+  it("stops where it is when paused", () => {
+    const { container } = render(<Transcript id="paused" events={VISIT} autoPlay />);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+    const track = container.querySelector('[style*="--at"]');
+    expect(Number(track.style.getPropertyValue("--at"))).toBeLessThan(0.5);
+    expect(track).toHaveTextContent(/^0\.\d of/);
+  });
+
   it("has every step on the page before it has happened", () => {
     render(<Transcript id="all-there" events={VISIT} autoPlay heading={<h2>One visit</h2>} />);
     expect(screen.getByText("Gets in with this login")).toBeInTheDocument();

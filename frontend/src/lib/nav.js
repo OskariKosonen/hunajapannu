@@ -155,7 +155,9 @@ export function scrollWhenReady(targetY, { patience = 4000, still = 400 } = {}) 
   let last = null;
   let missing = false;
   let frame = 0;
+  let stopped = false;
   const stop = () => {
+    stopped = true;
     cancelAnimationFrame(frame);
     for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) window.removeEventListener(type, stop);
   };
@@ -182,7 +184,12 @@ export function scrollWhenReady(targetY, { patience = 4000, still = 400 } = {}) 
     if (now - started > patience || (y != null && now - lastChange > still)) stop();
     else frame = requestAnimationFrame(step);
   };
-  for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) window.addEventListener(type, stop, { passive: true });
+  // A moment later: the Enter that chose this place is still on its way up to
+  // the window, and is not the reader taking over.
+  setTimeout(() => {
+    if (stopped) return;
+    for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) window.addEventListener(type, stop, { passive: true });
+  });
   step();
   return stop;
 }

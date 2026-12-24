@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Button from "../ui/Button";
 import PageLink from "../ui/PageLink";
 import PickLink from "../ui/PickLink";
@@ -137,6 +137,10 @@ const Transcript = ({ events, id, question, heading, autoPlay = false, limit = 4
   // sixty times a second, and React only needs to know which step it is on.
   const at = useRef(playing ? 0 : total);
   const [reached, setReached] = useState(() => (playing ? 1 : steps.length));
+  // What the bar and the clock are first drawn with. It never changes, because
+  // React would write it over what show() has put there: Pause used to send
+  // both to the end.
+  const [opening] = useState(() => (playing ? { at: 0, share: 0 } : { at: total, share: 1 }));
   const trackRef = useRef(null);
   const clockRef = useRef(null);
 
@@ -149,6 +153,12 @@ const Transcript = ({ events, id, question, heading, autoPlay = false, limit = 4
     },
     [steps, total]
   );
+
+  // With more steps on show, the same moment is another share of the whole.
+  useLayoutEffect(() => {
+    trackRef.current?.style.setProperty("--at", total ? Math.min(1, at.current / total) : 1);
+    if (clockRef.current) clockRef.current.textContent = clockText(at.current);
+  }, [total]);
 
   useEffect(() => {
     if (!playing) return undefined;
@@ -194,7 +204,7 @@ const Transcript = ({ events, id, question, heading, autoPlay = false, limit = 4
       </div>
 
       {playable && (
-        <div className="relative mt-2.5 h-12 md:h-[54px]" ref={trackRef} style={{ "--at": playing ? 0 : 1 }}>
+        <div className="relative mt-2.5 h-12 md:h-[54px]" ref={trackRef} style={{ "--at": opening.share }}>
           <div className="absolute inset-x-0 top-[15px] h-0.5 bg-line" />
           <div className="absolute inset-x-0 top-[15px] h-0.5 origin-left bg-honey [transform:scaleX(var(--at))]" />
           {dots.map((s, i) => {
@@ -226,7 +236,7 @@ const Transcript = ({ events, id, question, heading, autoPlay = false, limit = 4
           })}
           <p className="absolute inset-x-0 top-7 flex justify-between text-2xs tabular-nums text-fg-subtle md:top-[31px]" aria-hidden="true">
             <span>
-              <span ref={clockRef}>{clockText(playing ? 0 : total)}</span>
+              <span ref={clockRef}>{clockText(opening.at)}</span>
               {whole ? ` of ${seconds(duration)} seconds` : " seconds in"}
             </span>
             <span>{pace > 1 ? `at ${Math.round(pace)} times the bot's speed` : "at the bot's own speed"}</span>

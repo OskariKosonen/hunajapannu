@@ -1,4 +1,5 @@
-import { lazy, memo, Suspense, useState } from "react";
+import { memo, Suspense, useState } from "react";
+import { lazyPart } from "../lib/lazyView";
 import PageHeading from "../components/ui/PageHeading";
 import Parts from "../components/ui/Parts";
 import Section from "../components/ui/Section";
@@ -29,7 +30,7 @@ import { pageById } from "../lib/pages";
  */
 
 // The outlines are 26 kB compressed and only this page draws them.
-const WorldMap = lazy(() => import("../components/figures/WorldMap"));
+const WorldMap = lazyPart(() => import("../components/figures/WorldMap"));
 const mapSpace = (
   <div aria-hidden="true">
     <div className="aspect-[1000/432]" />
@@ -164,7 +165,7 @@ const WhoPage = () => {
           </ErrorBoundary>
           <ErrorBoundary name="Address check">
             <Section id="check" title="Found an address in your own logs?" lede="See whether it has been here too, and what it did.">
-              <IpCheck key={checked} value={checked} onCheck={setChecked} className="mt-5" />
+              <IpCheck value={checked} onCheck={setChecked} className="mt-5" />
             </Section>
           </ErrorBoundary>
         </>

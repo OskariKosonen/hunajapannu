@@ -98,7 +98,10 @@ const RelayAttempts = ({ api }) => {
         }))}
       />
       {data.hosts.length > 0 && (
-        <DataTable className="self-start" label="Most requested destinations" columns={HOSTS} rows={data.hosts.slice(0, HOSTS_SHOWN)} rowKey={(h) => `${h.dst_host}:${h.dst_port}`} isPicked={lit} />
+        <div className="self-start">
+          <h3 className="mb-1 text-sm text-fg-subtle md:hidden">Where to, and how many requests</h3>
+          <DataTable label="Most requested destinations" columns={HOSTS} rows={data.hosts.slice(0, HOSTS_SHOWN)} rowKey={(h) => `${h.dst_host}:${h.dst_port}`} isPicked={lit} />
+        </div>
       )}
     </div>
   );

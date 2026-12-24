@@ -42,7 +42,7 @@ const NetworkStrip = ({ concentration, networks }) => {
   const events = Number(concentration?.events) || 0;
   const count = Number(concentration?.networks) || 0;
   const half = concentration?.thresholds?.find((t) => t.share === 0.5)?.networks ?? 0;
-  const height = width < 768 ? 104 : 168;
+  const height = width < 768 ? 122 : 168;
 
   const blocks = events ? networks.filter((n) => n.asn != null) : [];
   const leading = blocks.slice(0, half);

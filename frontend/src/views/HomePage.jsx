@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense } from "react";
+import { memo, Suspense } from "react";
 import PageHeading from "../components/ui/PageHeading";
 import Section from "../components/ui/Section";
 import PageLink from "../components/ui/PageLink";
@@ -28,6 +28,7 @@ import { countryFlag, countryInProse, formatNumber, formatRelative } from "../li
 import { eventKind } from "../lib/visits";
 import { pageById, pageParams } from "../lib/pages";
 import { goTo } from "../lib/nav";
+import { lazyPart } from "../lib/lazyView";
 
 /**
  * The front page. Ten seconds: what this is, that it is live, who runs it, and
@@ -36,7 +37,7 @@ import { goTo } from "../lib/nav";
  * still had the short version. Last, what is happening right now.
  */
 
-const EventList = lazy(() => import("../components/EventList"));
+const EventList = lazyPart(() => import("../components/EventList"));
 
 const MORE = "mt-3 inline-flex min-h-11 items-center font-medium";
 
@@ -64,6 +65,10 @@ const Latest = ({ events }) => {
       .{" "}
       <PageLink to="overview" hash="now">
         Live feed
+      </PageLink>
+      {/* Wide screens have it beside the name. Here it fits on this line. */}
+      <PageLink to="running" className="ml-5 md:hidden">
+        How it is built
       </PageLink>
     </p>
   );
