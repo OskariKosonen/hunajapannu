@@ -1,8 +1,9 @@
 import { memo, useMemo, useState } from "react";
+import HereLink from "../ui/HereLink";
 import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
 import { axisTicks } from "../../lib/axis";
 import { formatCompact } from "../../lib/format";
-import { METRICS, axisLabels, countOf, formatFullDay, incidentOn, runsOf, spreadMarkers } from "../../lib/history";
+import { METRICS, axisLabels, countOf, daysPerBar, formatFullDay, incidentOn, runsOf, spreadMarkers } from "../../lib/history";
 
 /**
  * One bar per day since the honeypot went online, with a number over every day
@@ -28,6 +29,8 @@ import { METRICS, axisLabels, countOf, formatFullDay, incidentOn, runsOf, spread
  * @param {object} [metric]          one of METRICS, events unless given
  * @param {string|null} [today]      the unfinished day
  * @param {Array<object>} [incidents]  each with from, to and number
+ * @param {function} [incidentHash]  (incident) => id of its entry on this page,
+ *   which makes its number a link there
  * @param {string} [selected]        selected day, or none
  * @param {function} [onSelect]      (day) => void
  * @param {function} [onHover]       (day | null) => void
@@ -37,6 +40,7 @@ import { METRICS, axisLabels, countOf, formatFullDay, incidentOn, runsOf, spread
 const NUMBERS = 34; // above the plot, for the incident numbers
 const LABELS = 26; // below it
 const PAGE = 30;
+const LINK = 24; // the least a finger or a shaky hand needs
 
 const median = (values) => {
   const v = [...values].sort((a, b) => a - b);
@@ -48,6 +52,7 @@ const YearChart = ({
   metric = METRICS[0],
   today = null,
   incidents = [],
+  incidentHash,
   selected,
   onSelect,
   onHover,
@@ -61,8 +66,7 @@ const YearChart = ({
   const plotH = height - NUMBERS - LABELS;
   const base = NUMBERS + plotH;
   const slot = W / Math.max(n, 1);
-  // A bar and the gap beside it need about two pixels between them.
-  const perBar = slot >= 1.8 ? 1 : 7;
+  const perBar = daysPerBar(W, n);
 
   const bars = useMemo(() => {
     const out = [];
@@ -85,6 +89,7 @@ const YearChart = ({
   const ticks = axisTicks(peak);
   const max = axis ? ticks.at(-1) : peak;
   const x = (i) => i * slot;
+  const tickY = (t) => base - (t / max) * plotH;
   const h = (v) => (v == null ? 0 : v === 0 ? 0 : Math.max(1.5, (v / max) * plotH));
   const gap = slot * perBar > 6 ? 1.5 : 1;
   const barWidth = Math.max(slot * perBar - gap, 0.8);
@@ -100,7 +105,7 @@ const YearChart = ({
       return { ...inc, from, to };
     })
     .filter((inc) => inc.from !== -1 && inc.to >= inc.from);
-  const markerX = spreadMarkers(marked.map((inc) => x(inc.from) + slot / 2), 19, W - 12);
+  const markerX = spreadMarkers(marked.map((inc) => x(inc.from) + slot / 2), incidentHash ? LINK : 19, W - 12);
   const barAt = (i) => bars[Math.floor(i / perBar)];
 
   const selectedAt = days.findIndex((d) => d.day === selected);
@@ -144,7 +149,7 @@ const YearChart = ({
         ? "no events stored"
         : "not counted yet";
 
-  return (
+  const chart = (
     <div
       ref={ref}
       role="slider"
@@ -176,17 +181,7 @@ const YearChart = ({
         {/* Something to hit between the bars. */}
         <rect width={W} height={height} fill="transparent" />
         {axis &&
-          ticks.slice(1).map((t) => {
-            const at = base - (t / max) * plotH;
-            return (
-              <g key={t}>
-                <line x1="0" x2={W} y1={at} y2={at} stroke="rgb(var(--line))" />
-                <text x={phone ? 8 : 14} y={at - 6} fontSize="13" fill="rgb(var(--fg-subtle))">
-                  {formatCompact(t)}
-                </text>
-              </g>
-            );
-          })}
+          ticks.slice(1).map((t) => <path key={t} d={`M0 ${tickY(t)}H${W}`} stroke="rgb(var(--line))" />)}
 
         <path data-series="days" d={path((b) => !b.broken)} fill="rgb(var(--data))" />
         <path data-series="broken" d={path((b) => b.broken)} fill="rgb(var(--honey))" />
@@ -194,6 +189,13 @@ const YearChart = ({
           <path data-series="today" d={rect(last)} fill="none" stroke="rgb(var(--accent))" />
         )}
         <line x1="0" x2={W} y1={base + 0.5} y2={base + 0.5} stroke="rgb(var(--line-strong))" />
+        {axis &&
+          ticks.slice(1).map((t) => (
+            // Over the bars, which on a phone start right at the edge.
+            <text key={t} x={phone ? 8 : 14} y={tickY(t) - 6} fontSize="13" fill="rgb(var(--fg-muted))" stroke="rgb(var(--canvas))" strokeWidth="4" paintOrder="stroke">
+              {formatCompact(t)}
+            </text>
+          ))}
 
         {empty.map((r) => {
           const [a, b] = [x(r.start), x(r.end + 1)];
@@ -234,9 +236,11 @@ const YearChart = ({
                 strokeWidth="1.25"
                 strokeOpacity="0.75"
               />
-              <text x={markerX[k]} y="18" textAnchor="middle" fontSize="15" fontWeight="600" fill="rgb(var(--honey))">
-                {inc.number}
-              </text>
+              {!incidentHash && (
+                <text x={markerX[k]} y="18" textAnchor="middle" fontSize="15" fontWeight="600" fill="rgb(var(--honey))">
+                  {inc.number}
+                </text>
+              )}
             </g>
           );
         })}
@@ -260,6 +264,30 @@ const YearChart = ({
           />
         )}
       </svg>
+    </div>
+  );
+  if (!incidentHash) return chart;
+
+  // Beside the slider and not in it: nothing inside a slider can be reached.
+  return (
+    <div className="relative">
+      {chart}
+      {marked.map((inc, k) => (
+        <HereLink
+          key={inc.id}
+          hash={incidentHash(inc)}
+          plain
+          aria-label={`Incident ${inc.number}: ${inc.title}`}
+          onPointerEnter={() => point(inc.from)}
+          onPointerLeave={() => point(null)}
+          onFocus={() => point(inc.from)}
+          onBlur={() => point(null)}
+          className="absolute top-0 flex h-[26px] items-center justify-center text-sm font-semibold text-honey hover:underline focus-visible:-outline-offset-2"
+          style={{ left: markerX[k] - LINK / 2, width: LINK }}
+        >
+          {inc.number}
+        </HereLink>
+      ))}
     </div>
   );
 };
