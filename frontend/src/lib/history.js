@@ -73,6 +73,12 @@ export function runsOf(days, state) {
 }
 
 /**
+ * How many days one bar of the year chart stands for. A bar and the gap beside
+ * it need about two pixels between them, so on a phone a year is in weeks.
+ */
+export const daysPerBar = (width, days) => (width / Math.max(days, 1) >= 1.8 ? 1 : 7);
+
+/**
  * Where the x-axis gets its labels: the first of the month once the range
  * covers a few of them, evenly spaced days below that. January carries the
  * year, and so does the first label when no January is among them.
@@ -164,4 +170,19 @@ export function weekdayPattern(days, today, metric = "events") {
   const top = ranked[0];
   const bottom = ranked[ranked.length - 1];
   return { rows, top, bottom, spread: bottom.median > 0 ? top.median / bottom.median - 1 : null };
+}
+
+// With some fifty days behind each median, chance alone can put close to a
+// fifth between the busiest weekday and the quietest. Below this it is not a
+// pattern.
+const NOTICEABLE = 0.25;
+
+/** Do the attackers keep a working week? A sentence, or "" while it is too early to say. */
+export function weekdaySentence(pattern) {
+  if (!pattern || pattern.spread == null) return "";
+  const { top, bottom, spread } = pattern;
+  const more = `${Math.round(spread * 100)}%`;
+  return spread < NOTICEABLE
+    ? `There is hardly a weekly rhythm: the busiest weekday, ${top.name}, is only ${more} above the quietest, ${bottom.name}.`
+    : `${top.name} is the busiest weekday, ${more} above ${bottom.name}, the quietest.`;
 }

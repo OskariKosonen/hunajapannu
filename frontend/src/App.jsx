@@ -126,8 +126,9 @@ function Shell() {
                     </p>
                   )}
                   <ErrorBoundary key={key} name={attacker ? "This attacker" : page.label}>
-                    {/* Tall enough that the footer does not flash up while a page loads. */}
-                    <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
+                    {/* Tall enough that the footer does not flash up while a page loads, also
+                        when the page then opens at a part of it a little way down. */}
+                    <Suspense fallback={<div className="min-h-[200vh]" aria-busy="true" />}>
                       <View ip={ip} session={session} onOpenSession={openSession} />
                       {/* The front page has just answered all of them. */}
                       {!lost && (attacker || page.id !== "overview") ? <NextQuestion page={attacker ? WHO : page} /> : <div className="h-20" />}

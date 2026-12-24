@@ -106,11 +106,14 @@ export function trackEntries() {
   } catch {
     /* private mode: Back within this page load still works */
   }
-  currentKey = window.history.state?.key ?? null;
-  if (!currentKey) {
+  const claim = () => {
+    currentKey = window.history.state?.key ?? null;
+    if (currentKey) return true;
     currentKey = newKey();
     window.history.replaceState({ ...window.history.state, key: currentKey }, "", here());
-  }
+    return false;
+  };
+  claim();
 
   const onPop = (e) => {
     // Our own announcement. The browser's events are trusted, ours are not.
@@ -118,8 +121,9 @@ export function trackEntries() {
     // The address has changed but the page has not: this is still where the
     // reader was in the entry they are leaving.
     positions.set(currentKey, window.scrollY);
-    currentKey = window.history.state?.key ?? null;
-    lastMove = "pop";
+    // An entry without a key is one the browser made: somebody has typed
+    // another part of the page into the address bar.
+    lastMove = claim() ? "pop" : "push";
   };
   const onHide = () => {
     positions.set(currentKey, window.scrollY);
