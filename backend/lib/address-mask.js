@@ -32,7 +32,7 @@ function patternsFor(address) {
   const joined = (parts) => `${before(parts[0])}0*${parts.join(`${SEPARATOR}0*`)}${after(parts.at(-1))}`;
   // Its first three numbers on their own give away the street. Followed by a
   // fourth they are a neighbour's address, which is somebody else.
-  const network = `${before(octets[0])}0*${octets.slice(0, 3).join(`${SEPARATOR}0*`)}(?!${SEPARATOR}?[0-9])`;
+  const network = `${before(octets[0])}0*${octets.slice(0, 3).join(`${SEPARATOR}0*`)}(?!(?:${SEPARATOR})?[0-9])`;
   // Digits alone could be any figure, so those need a sign that they are not:
   // 0x in front of the hexadecimal form, a URL around the decimal one.
   const hexStart = /^\d+$/.test(hex.join('')) ? '(?<=0x)' : '(?<![0-9a-f])';

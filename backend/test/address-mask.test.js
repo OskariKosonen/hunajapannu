@@ -32,6 +32,9 @@ describe('createMask', () => {
   }
 
   test('other addresses stay', () => {
+    // 203.0.11 is the start of the next one, and not a network of its own.
+    const near = createMask(['203.0.11.77']);
+    for (const other of ['203.0.113.5', '203.0.11.5', '203_0_113_5']) assert.equal(near(other), other);
     for (const other of ['203.0.113.78', '203.0.113.7', '203.0.114.77', '203.0.113.200']) {
       assert.equal(mask(other), other);
     }
