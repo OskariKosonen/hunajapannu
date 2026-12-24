@@ -12,14 +12,14 @@ import { coverage, runsOf } from "./history";
  *     step       a PIPELINE_STEPS id: where it happened
  *     happened, changed, outcome   prose; `backticks` mark code, see proseParts
  *     commit     short hash; commitUrl(commit) links it
- *   KNOWN_GAPS             days with nothing stored and no known reason, not numbered
- *     { id, from, to, title, happened, cause: "unknown" }
+ *   KNOWN_GAPS             days with nothing stored that no incident covers, not numbered
+ *     { id, from, to, title, happened, cause }   cause: a few words, or that it is unknown
  *   PIPELINE_STEPS         [{ id, label }] in the order an event passes them
  *   incidentList(days)     everything for the page, newest first: incidents and
  *                          gaps, each with `kind: "incident" | "gap"`. Gaps come
  *                          from the series when it is loaded, so a hole nobody
  *                          wrote down still shows up, with its cause unknown.
- *   unexplainedGaps(days)  the gap entries alone
+ *   uncoveredGaps(days)    the gap entries alone
  *   evidenceFor(incident, days)  what the stored days say about it: a sentence, or ""
  *   incidentsAtStep(step)  the incidents to number on one pipeline step
  *   commitUrl(commit)
@@ -134,15 +134,22 @@ export const INCIDENTS = RECORDS.map((r, i) => ({
   number: i + 1,
 }));
 
+// What is known about a gap, by its exact days: a longer or a different hole
+// is another event, and says that nobody has explained it.
+const REASONS = {
+  "2026-07-28/2026-08-08": "The Raspberry Pi was offline",
+};
+
 const gapEntry = (from, to) => {
+  const reason = REASONS[`${from}/${to}`];
   const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
   return {
     id: `gap-${from}`,
     from,
     to,
     title: `${spell(days)} ${days === 1 ? "day" : "days"} without data`,
-    happened: "No events are stored for these days, and the cause is unknown.",
-    cause: "unknown",
+    happened: reason ? `${reason}, so nothing was recorded.` : "No events are stored for these days, and the cause is unknown.",
+    cause: reason ?? "The cause is unknown",
   };
 };
 
@@ -152,7 +159,7 @@ const spell = (n) => WORDS[n] ?? String(n);
 export const KNOWN_GAPS = [gapEntry("2026-07-28", "2026-08-08")];
 
 /** Runs of empty days that no incident covers, oldest first. */
-export function unexplainedGaps(days) {
+export function uncoveredGaps(days) {
   if (!days?.length) return KNOWN_GAPS;
   // Today is still filling up. No event yet is not an outage.
   const finished = days.slice(0, -1);
@@ -168,7 +175,7 @@ export function unexplainedGaps(days) {
 export function incidentList(days) {
   return [
     ...INCIDENTS.map((i) => ({ ...i, kind: "incident" })),
-    ...unexplainedGaps(days).map((g) => ({ ...g, kind: "gap" })),
+    ...uncoveredGaps(days).map((g) => ({ ...g, kind: "gap" })),
   ].sort((a, b) => (a.from < b.from ? 1 : a.from > b.from ? -1 : (b.number ?? 0) - (a.number ?? 0)));
 }
 

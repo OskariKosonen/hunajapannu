@@ -170,7 +170,7 @@ describe("the year on How it runs", () => {
     expect(screen.getByText("Incident 1: Deliveries refused for four days").tagName).toBe("A");
   });
 
-  it("sends a hole nobody can explain to its own entry", async () => {
+  it("sends a hole nobody has explained to its own entry", async () => {
     respond({ ...HISTORY, days: days.map((d) => (d.day === "2026-08-01" ? { ...d, state: "empty", events: null } : d)) });
     window.history.replaceState(null, "", "/?view=running&day=2026-08-01");
     const { container } = render(<RunningPage />);

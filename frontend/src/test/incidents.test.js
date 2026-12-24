@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  INCIDENTS, KNOWN_GAPS, PIPELINE_STEPS, commitUrl, evidenceFor, incidentList, incidentsAtStep, proseParts, unexplainedGaps,
+  INCIDENTS, KNOWN_GAPS, PIPELINE_STEPS, commitUrl, evidenceFor, incidentList, incidentsAtStep, proseParts, uncoveredGaps,
 } from "../lib/incidents";
 
 const DAY = 86_400_000;
@@ -37,7 +37,7 @@ describe("incidentList", () => {
   it("is newest first with the gap in its place, unnumbered", () => {
     const list = incidentList(year);
     expect(list.map((i) => i.number ?? i.id)).toEqual([6, 5, 4, 3, 2, 1, "gap-2026-07-28"]);
-    expect(list.at(-1)).toMatchObject({ kind: "gap", to: "2026-08-08", title: "Twelve days without data", cause: "unknown" });
+    expect(list.at(-1)).toMatchObject({ kind: "gap", to: "2026-08-08", title: "Twelve days without data", cause: "The Raspberry Pi was offline" });
   });
 
   it("is the same before the series has loaded", () => {
@@ -45,23 +45,23 @@ describe("incidentList", () => {
   });
 
   it("drops the gap once its days are stored, and lists a new one", () => {
-    expect(unexplainedGaps(series("2026-07-01", "2026-12-24"))).toEqual([]);
-    const [gap] = unexplainedGaps(series("2026-07-01", "2026-12-24", (d) => d === "2026-12-01"));
-    expect(gap).toMatchObject({ from: "2026-12-01", to: "2026-12-01", title: "One day without data" });
+    expect(uncoveredGaps(series("2026-07-01", "2026-12-24"))).toEqual([]);
+    const [gap] = uncoveredGaps(series("2026-07-01", "2026-12-24", (d) => d === "2026-12-01"));
+    expect(gap).toMatchObject({ from: "2026-12-01", to: "2026-12-01", title: "One day without data", cause: "The cause is unknown" });
   });
 
   it("does not list days an incident explains, and keeps the ones beside them", () => {
-    expect(unexplainedGaps(series("2026-10-01", "2026-12-24", (d) => d >= "2026-10-23" && d <= "2026-11-02"))).toEqual([]);
-    const [gap] = unexplainedGaps(series("2026-08-01", "2026-12-24", (d) => d >= "2026-08-14" && d <= "2026-08-17"));
+    expect(uncoveredGaps(series("2026-10-01", "2026-12-24", (d) => d >= "2026-10-23" && d <= "2026-11-02"))).toEqual([]);
+    const [gap] = uncoveredGaps(series("2026-08-01", "2026-12-24", (d) => d >= "2026-08-14" && d <= "2026-08-17"));
     expect(gap).toMatchObject({ from: "2026-08-16", to: "2026-08-17" });
   });
 
   it("does not call today an outage before its first event", () => {
-    expect(unexplainedGaps(series("2026-12-01", "2026-12-24", (d) => d === "2026-12-24"))).toEqual([]);
+    expect(uncoveredGaps(series("2026-12-01", "2026-12-24", (d) => d === "2026-12-24"))).toEqual([]);
   });
 
   it("has every gap of the real series covered", () => {
-    expect(KNOWN_GAPS).toEqual(unexplainedGaps(year));
+    expect(KNOWN_GAPS).toEqual(uncoveredGaps(year));
   });
 });
 

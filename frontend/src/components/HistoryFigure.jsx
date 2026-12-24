@@ -13,7 +13,7 @@ import { formatNumber } from "../lib/format";
 import {
   METRICS, RANGES, countOf, daysPerBar, formatFullDay, formatSpanOfDays, incidentOn, sliceRange, weekdayPattern, weekdaySentence,
 } from "../lib/history";
-import { INCIDENTS, unexplainedGaps } from "../lib/incidents";
+import { INCIDENTS, uncoveredGaps } from "../lib/incidents";
 import { incidentAnchor } from "../lib/siteSearch";
 
 /**
@@ -49,7 +49,7 @@ const Day = ({ day, today, metric, entry }) => {
       )}{" "}
       {entry && (
         <HereLink hash={incidentAnchor(entry)}>
-          {entry.number ? `Incident ${entry.number}: ${entry.title}` : "The cause is unknown"}
+          {entry.number ? `Incident ${entry.number}: ${entry.title}` : entry.cause}
         </HereLink>
       )}
     </>
@@ -92,7 +92,7 @@ const HistoryFigure = ({ api }) => {
 
   const all = history?.days ?? NO_DAYS;
   const days = useMemo(() => sliceRange(all, range), [all, range]);
-  const listed = useMemo(() => [...INCIDENTS, ...unexplainedGaps(all)], [all]);
+  const listed = useMemo(() => [...INCIDENTS, ...uncoveredGaps(all)], [all]);
   const metric = METRICS.find((m) => m.value === figure) ?? METRICS[0];
 
   const find = (day) => (day ? days.find((d) => d.day === day) : undefined);
