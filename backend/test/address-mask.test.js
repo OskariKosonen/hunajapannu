@@ -21,6 +21,9 @@ describe('createMask', () => {
     ['percent-encoded', 'u=203%2E0%2e113%2E77', 'u=x%2Ex%2ex%2Ex'],
     ['reversed, as in DNS', '77.113.0.203.in-addr.arpa', 'x.x.x.x.in-addr.arpa'],
     ['hexadecimal', '0xcb00714d', '0xcb00714d'.replace('cb00714d', 'x')],
+    ['zero-padded', '203.000.113.077', 'x.x.x.x'],
+    ['doubled separators', '203..0..113..77', 'x..x..x..x'],
+    ['one number, in a URL', 'http://3405803853/a', 'http://x/a'],
     ['a provider line name', 'dsl-cb0071-77.example.net', 'dsl-x-x.example.net'],
   ]) {
     test(name, () => assert.equal(mask(text), expected));
@@ -50,6 +53,17 @@ describe('createMask', () => {
       command: 'curl http://x.x.x.x/"a"\\.sh',
       total: 203,
     });
+  });
+
+  test('an address right behind a control character', () => {
+    assert.equal(mask(JSON.stringify('\u0001203.0.113.77')), '"\\u0001x.x.x.x"');
+  });
+
+  test('figures and times that happen to read like an address stay', () => {
+    // 84.1.2.3 is 54010203 in hexadecimal, and 12.13.50.123 is a time of day.
+    const body = '{"total":54010203,"n":3405803853,"at":"2026-12-24T12:13:50.123Z"}';
+    assert.equal(createMask(['84.1.2.3', '12.13.50.123', '203.0.113.77'])(body), body);
+    assert.equal(createMask(['84.1.2.3'])('0x54010203'), '0xx');
   });
 
   test('several addresses, IPv6 among them', () => {

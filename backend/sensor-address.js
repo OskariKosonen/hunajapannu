@@ -13,7 +13,7 @@
 
 const { pool } = require('./db');
 const { leaderboardCache } = require('./cache');
-const { createMask } = require('./lib/address-mask');
+const { createMask, maskPattern } = require('./lib/address-mask');
 const { parseIp } = require('./lib/ip');
 
 const known = new Set();
@@ -53,6 +53,17 @@ function noteSensorAddress(rawIp) {
     .catch((err) => console.error('Could not store the sensor address:', err.message));
 }
 
+/**
+ * For a query whose answer would confirm a guess: a search, or a lookup by
+ * hash. Masking what comes back is not enough there, because that something
+ * came back is the answer. Such a query leaves these rows out altogether:
+ *
+ *   `AND NOT COALESCE(password ~* $2, false)` with sensorPattern() as $2
+ *
+ * Null when no address is known, which makes that condition true.
+ */
+const sensorPattern = () => maskPattern([...known]);
+
 const maskSensorAddress = (text) => (typeof text === 'string' ? mask(text) : text);
 
 /** Express middleware. res.json() ends in res.send(), so this sees both. */
@@ -62,4 +73,4 @@ function maskResponses(_req, res, next) {
   next();
 }
 
-module.exports = { loadSensorAddresses, noteSensorAddress, maskSensorAddress, maskResponses };
+module.exports = { loadSensorAddresses, noteSensorAddress, maskSensorAddress, maskResponses, sensorPattern };
