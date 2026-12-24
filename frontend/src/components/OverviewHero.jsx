@@ -21,7 +21,14 @@ const OverviewHero = ({ onNavigate }) => (
     </h2>
     <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-fg-muted sm:text-base sm:leading-relaxed">
       It pretends to be a badly secured Linux server. Bots find it within minutes, log in, run commands and
-      download malware. Everything they have done to it is on this page, as it happens.
+      download malware. Everything they have done to it is on this page, as it happens.{" "}
+      <button
+        type="button"
+        className="text-fg underline decoration-line-strong underline-offset-4 transition-colors hover:text-accent"
+        onClick={() => onNavigate("try")}
+      >
+        Try it yourself
+      </button>
     </p>
     <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-subtle">
       <span>

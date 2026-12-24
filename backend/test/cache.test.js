@@ -216,3 +216,17 @@ describe('createCache', () => {
     assert.equal(own.store.get('b'), 'profile');
   });
 });
+
+describe('createCache', () => {
+  test('one with visitor-supplied keys cannot evict the shared one', async () => {
+    // /commands/lookup takes a key per command a visitor types. In the shared
+    // cache, 500 of them would push out the /commands snapshot, the most
+    // expensive thing in it.
+    leaderboardCache.clear();
+    await put('commands:command', 'snapshot');
+    const own = createCache({ max: 10 });
+    for (let i = 0; i < 600; i++) await own.cached(`k${i}`, async () => i);
+    assert.equal(own.store.size, 10);
+    assert.equal(leaderboardCache.get('commands:command'), 'snapshot');
+  });
+});

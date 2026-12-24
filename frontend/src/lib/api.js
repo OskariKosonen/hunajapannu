@@ -3,6 +3,7 @@
 export const API = {
   LATEST_EVENTS: "/api/public/cowrie/latest",
   COMMANDS: "/api/public/cowrie/commands",
+  COMMAND_LOOKUP: "/api/public/cowrie/commands/lookup",
   CREDENTIALS: "/api/public/cowrie/creds",
   FILES: "/api/public/cowrie/files",
   TRENDS: "/api/public/cowrie/events-per-hour?hours=24",

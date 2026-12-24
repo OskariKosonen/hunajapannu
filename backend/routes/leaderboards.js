@@ -11,12 +11,22 @@ const { pool } = require('../db');
 const { LIMITS } = require('../config');
 const { parseListParams } = require('../lib/params');
 const { MITRE_SIGNATURES, MITRE_IDS, tagCommand } = require('../lib/mitre');
-const { cached } = require('../cache');
+const { cached, createCache } = require('../cache');
+const { parseLookup, programTotals } = require('../lib/command-lookup');
 const { classFilterSql, parseClassParam } = require('../lib/record-class');
 
 module.exports = function registerLeaderboardRoutes(app) {
   app.get('/api/public/cowrie/mitre', (_req, res) => {
-    res.json(MITRE_SIGNATURES.map(({ id, name, description }) => ({ id, name, description })));
+    // The patterns too, so the site's simulated shell tags what a visitor types
+    // with these rules and not with a copy of them.
+    res.json(
+      MITRE_SIGNATURES.map(({ id, name, description, patterns }) => ({
+        id,
+        name,
+        description,
+        patterns: patterns.map(({ source, flags }) => ({ source, flags })),
+      }))
+    );
   });
 
   /**
@@ -94,6 +104,79 @@ module.exports = function registerLeaderboardRoutes(app) {
       });
     } catch (err) {
       console.error('Error in /api/public/cowrie/commands:', err);
+      res.status(500).json({ error: 'Database query failed' });
+    }
+  });
+
+  /**
+   * GET /api/public/cowrie/commands/lookup?sha256=<hex>&template=<hex>&program=<name>
+   *
+   * How often bots ran one command, for the "Try it" page. The command itself
+   * is never sent (see lib/command-lookup.js); its SHA-256 is.
+   *
+   * - sha256    exact match on the table's key.
+   * - template  optional: SHA-256 of the command with its addresses replaced by
+   *             <IP>, which is how command_template stores them. Finds the same
+   *             download from any server.
+   * - program   optional: attempts in which the program was run at all.
+   *
+   * Two index lookups and a map. The keys are whatever visitors type, so they
+   * go in a cache of their own.
+   *
+   * Response: {
+   *   exact:    { total, unique_ips, first_seen, last_seen } | null,
+   *   template: { total, commands } | null,
+   *   program:  { name, total } | null
+   * }
+   */
+  const lookupCache = createCache({ max: 1000 });
+
+  const getProgramTotals = () =>
+    cached('command-programs', async () => programTotals((await getCommandsSnapshot('command')).rows), {
+      ttl: 10 * 60 * 1000,
+    });
+
+  app.get('/api/public/cowrie/commands/lookup', async (req, res) => {
+    const { error, sha256, template, program } = parseLookup(req.query);
+    if (error) return res.status(400).json({ error });
+
+    try {
+      const counts = await lookupCache.cached(`${sha256}:${template ?? ''}`, async () => {
+        const [exact, family] = await Promise.all([
+          pool.query(
+            `SELECT COALESCE(total_events, 0) AS total, COALESCE(unique_ips, 0) AS unique_ips,
+                    first_seen, last_seen
+               FROM cowrie_unique_commands
+              WHERE command_sha256 = decode($1, 'hex') AND ${classFilterSql('command')}`,
+            [sha256]
+          ),
+          template
+            ? pool.query(
+                `SELECT COUNT(*) AS commands, COALESCE(SUM(total_events), 0) AS total
+                   FROM cowrie_unique_commands
+                  WHERE template_sha256 = decode($1, 'hex') AND ${classFilterSql('command')}`,
+                [template]
+              )
+            : { rows: [] },
+        ]);
+        const e = exact.rows[0];
+        const f = family.rows[0];
+        return {
+          exact: e
+            ? {
+                total: Number(e.total),
+                unique_ips: Number(e.unique_ips),
+                first_seen: e.first_seen,
+                last_seen: e.last_seen,
+              }
+            : null,
+          template: f && Number(f.total) > 0 ? { total: Number(f.total), commands: Number(f.commands) } : null,
+        };
+      });
+      const totals = program ? await getProgramTotals() : null;
+      res.json({ ...counts, program: program ? { name: program, total: totals.get(program) ?? 0 } : null });
+    } catch (err) {
+      console.error('Error in /api/public/cowrie/commands/lookup:', err.message);
       res.status(500).json({ error: 'Database query failed' });
     }
   });

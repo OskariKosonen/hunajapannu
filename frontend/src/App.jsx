@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import AppHeader from "./components/AppHeader";
 import Sidebar from "./components/Sidebar";
 import SessionDrawer from "./components/SessionDrawer";
@@ -6,15 +6,7 @@ import AttackerDrawer from "./components/AttackerDrawer";
 import CommandPalette from "./components/CommandPalette";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import OverviewView from "./views/OverviewView";
-import ActivityView from "./views/ActivityView";
-import CommandsView from "./views/CommandsView";
-import CredentialsView from "./views/CredentialsView";
-import MalwareView from "./views/MalwareView";
-import OriginsView from "./views/OriginsView";
-import BotnetView from "./views/BotnetView";
-import HistoryView from "./views/HistoryView";
-import StatusView from "./views/StatusView";
-import AboutView from "./views/AboutView";
+import { lazyView, prefetchViews } from "./lib/lazyView";
 import { useApi, buildUrl, useMediaQuery, RefreshTickContext } from "./hooks/useApi";
 import { cx } from "./lib/cx";
 import {
@@ -27,6 +19,7 @@ import {
   KeyIcon,
   NetworkIcon,
   ServerIcon,
+  PointerIcon,
   TerminalIcon,
 } from "./components/ui/icons";
 import { goTo, useUrlState } from "./hooks/useUrlState";
@@ -38,6 +31,19 @@ import { TitleContext } from "./hooks/useTitle";
 import { ApiStatusContext } from "./hooks/useApiStatus";
 import { API, REFRESH_INTERVAL_MS } from "./lib/api";
 import { TIME_ZONE, TIME_ZONE_LABEL } from "./lib/format";
+
+// The overview is what most visitors land on, so it comes with the page. The
+// other views arrive when opened, or a moment earlier, once the browser is idle.
+const ActivityView = lazyView(() => import("./views/ActivityView"));
+const CommandsView = lazyView(() => import("./views/CommandsView"));
+const CredentialsView = lazyView(() => import("./views/CredentialsView"));
+const MalwareView = lazyView(() => import("./views/MalwareView"));
+const OriginsView = lazyView(() => import("./views/OriginsView"));
+const BotnetView = lazyView(() => import("./views/BotnetView"));
+const HistoryView = lazyView(() => import("./views/HistoryView"));
+const StatusView = lazyView(() => import("./views/StatusView"));
+const TryView = lazyView(() => import("./views/TryView"));
+const AboutView = lazyView(() => import("./views/AboutView"));
 
 /**
  * The shell: header, tabs, the active view, and the session drawer.
@@ -59,6 +65,7 @@ const TABS = [
   { id: "malware", label: "Malware", group: "dashboard", Icon: BugIcon, Component: MalwareView },
   { id: "origins", label: "Origins", group: "dashboard", Icon: GlobeIcon, Component: OriginsView },
   { id: "botnet", label: "Botnet", group: "dashboard", Icon: NetworkIcon, Component: BotnetView },
+  { id: "try", label: "Try it", group: "dashboard", Icon: PointerIcon, Component: TryView },
   { id: "status", label: "System status", group: "project", Icon: ServerIcon, Component: StatusView },
   { id: "about", label: "About", group: "project", Icon: InfoIcon, Component: AboutView },
 ];
@@ -166,6 +173,8 @@ function Shell() {
     document.title = pageTitle;
   }, [pageTitle]);
 
+  useEffect(prefetchViews, []);
+
   const View = active.Component;
 
   return (
@@ -227,7 +236,10 @@ function Shell() {
             {/* With the phone's tab strip, the view is that tablist's panel. */}
               <div {...(desktop ? {} : { role: "tabpanel", id: "view-panel", "aria-labelledby": `view-${active.id}` })}>
                 <ErrorBoundary key={active.id} name={active.label}>
-                  <View onOpenSession={openSession} onNavigate={navigate} />
+                  {/* Tall enough that the footer does not flash up while a view loads. */}
+                  <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
+                    <View onOpenSession={openSession} onNavigate={navigate} />
+                  </Suspense>
                 </ErrorBoundary>
               </div>
             </main>

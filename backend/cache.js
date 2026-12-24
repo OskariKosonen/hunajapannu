@@ -46,7 +46,7 @@ const { LEADERBOARD_CACHE_TTL_MS, CACHE_STALE_MS } = require('./config');
  * thousands of them evicts that endpoint's entries and not the slow findings
  * everyone else's page depends on.
  */
-function createCache({ max, ttl: defaultTtl, stale: defaultStale = 0 }) {
+function createCache({ max, ttl: defaultTtl = LEADERBOARD_CACHE_TTL_MS, stale: defaultStale = 0 }) {
   const store = new LRUCache({
     max,
     // Expiry is the cache's job, not the caller's. An earlier version stored its

@@ -99,10 +99,10 @@ describe("CommandPalette", () => {
     }
   });
 
-  it("leaves / alone in a text field", () => {
+  it("leaves / alone in a text field", async () => {
     window.history.replaceState(null, "", "/?view=commands");
     render(<App />);
-    const field = screen.getByRole("searchbox");
+    const field = await screen.findByRole("searchbox");
     expect(fireEvent.keyDown(field, { key: "/" })).toBe(true); // not prevented: the slash is typed
     expect(palette()).toBeNull();
     fireEvent.keyDown(field, { key: "k", ctrlKey: true });
@@ -140,11 +140,12 @@ describe("CommandPalette", () => {
     // would leave the old list on screen.
     window.history.replaceState(null, "", "/?view=commands&cmd=old&tag=T1105");
     render(<App />);
+    await screen.findByRole("searchbox");
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
     typeIn("busybox");
     fireEvent.click(screen.getByRole("option", { name: /busybox.*search commands/i }));
     expect(window.location.search).toBe("?view=commands&cmd=busybox");
-    expect(screen.getByRole("searchbox")).toHaveValue("busybox");
+    expect(await screen.findByRole("searchbox")).toHaveValue("busybox");
     await waitFor(() => expect(requested.some((u) => u.includes("/commands") && u.includes("search=busybox"))).toBe(true));
   });
 
