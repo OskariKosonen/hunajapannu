@@ -6,6 +6,7 @@ import { cx } from "../lib/cx";
 import ListFooter from "./ui/ListFooter";
 import { useShowMore } from "../hooks/useShowMore";
 import { formatNumber } from "../lib/format";
+import { describeCommand } from "../lib/explain";
 import { shortTechniqueName } from "../hooks/useCatalogue";
 
 /** One filter chip per ATT&CK technique, with how many commands it matches. */
@@ -58,6 +59,7 @@ const CLAMP_AT = 240;
 const CommandCell = ({ row }) => {
   const [open, setOpen] = useState(false);
   const long = (row.command?.length ?? 0) > CLAMP_AT;
+  const meaning = useMemo(() => describeCommand(row.command), [row.command]);
   return (
     <div className="min-w-0">
       <div
@@ -69,6 +71,7 @@ const CommandCell = ({ row }) => {
       >
         {row.command}
       </div>
+      {meaning && <p className="mt-0.5 text-xs text-fg-subtle">{meaning}</p>}
       {long && (
         <button
           type="button"
