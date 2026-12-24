@@ -261,9 +261,9 @@ const Habits = ({ p }) => (
 /** Something the attacker has in common with others, and the page about it. */
 const Trace = ({ name, mono = true, children, link }) => (
   <li className="grid gap-x-10 gap-y-1 border-t border-line py-5 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_auto]">
-    <span className={`text-lg [overflow-wrap:anywhere] ${mono ? "mono" : ""}`}>{name}</span>
+    <span className={`text-lg [overflow-wrap:anywhere] [&_a]:-my-1 [&_a]:inline-block [&_a]:py-1 ${mono ? "mono" : ""}`}>{name}</span>
     <p className="max-w-[40em] text-fg-muted md:min-h-[50px]">{children}</p>
-    <span>{link}</span>
+    <span className="[&_a]:-my-1 [&_a]:inline-block [&_a]:py-1">{link}</span>
   </li>
 );
 
