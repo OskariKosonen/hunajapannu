@@ -526,6 +526,18 @@ describe("App", () => {
     });
   });
 
+  it("says so when the path leads nowhere, and leads back", async () => {
+    window.history.replaceState(null, "", "/wp-login.php?view=who");
+    render(<App />);
+    expect(h1()).toHaveTextContent("There is no page at this address.");
+    await waitFor(() => expect(document.title).toBe("Page not found"));
+    const link = within(screen.getByRole("main")).getByRole("link", { name: /What do they leave behind/ });
+    expect(link).toHaveAttribute("href", "/?view=left");
+    fireEvent.click(link);
+    expect(window.location.pathname + window.location.search).toBe("/?view=left");
+    await waitFor(() => expect(h1()).toHaveTextContent(/files?/));
+  });
+
   describe("document structure", () => {
     it("starts with a skip link to the one main landmark", () => {
       const { container } = render(<App />);

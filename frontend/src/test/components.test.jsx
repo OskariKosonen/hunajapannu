@@ -17,7 +17,7 @@ describe("ErrorBoundary", () => {
         <p>sibling survived</p>
       </div>
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Top commands failed to render");
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not show this part: Top commands.");
     expect(screen.getByText("sibling survived")).toBeInTheDocument();
     vi.restoreAllMocks();
   });

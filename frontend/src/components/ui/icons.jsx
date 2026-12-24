@@ -65,9 +65,6 @@ export const SkipIcon = (p) => (
 export const ReplayIcon = (p) => (
   <Svg {...p}><path d="M3 12a9 9 0 1 0 2.64-6.36" /><path d="M3 3v6h6" /></Svg>
 );
-export const AlertIcon = (p) => (
-  <Svg {...p}><path d="M12 3 2 20h20z" /><path d="M12 10v4M12 17h.01" /></Svg>
-);
 export const TimelineIcon = (p) => (
   <Svg {...p}><path d="M4 6h10M4 12h16M4 18h7" /></Svg>
 );

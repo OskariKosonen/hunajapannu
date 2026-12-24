@@ -7,6 +7,7 @@ import SiteFooter from "./components/layout/SiteFooter";
 import SiteHeader from "./components/layout/SiteHeader";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import HomePage from "./views/HomePage";
+import NotFoundPage from "./views/NotFoundPage";
 import { lazyView, prefetchViews } from "./lib/lazyView";
 import { API, REFRESH_INTERVAL_MS } from "./lib/api";
 import { PAGES, attackerParams, pageById } from "./lib/pages";
@@ -50,8 +51,8 @@ const SITE = "Hunajapannu.fi";
 
 function Shell() {
   const route = useRoute();
-  const { page, ip, session, key } = route;
-  const attacker = Boolean(ip || session);
+  const { page, ip, session, lost, key } = route;
+  const attacker = !lost && Boolean(ip || session);
   const { paletteOpen, openPalette, closePalette } = usePaletteKeys();
 
   // Newest event, for the header's live or stale line, and the shell's own
@@ -72,7 +73,7 @@ function Shell() {
   );
 
   const [titleDetail, setTitleDetail] = useState("");
-  const pageTitle = titleDetail || (attacker ? ip.slice(0, 40) || "Visit" : page.id === "overview" ? SITE : page.label);
+  const pageTitle = lost ? "Page not found" : titleDetail || (attacker ? ip.slice(0, 40) || "Visit" : page.id === "overview" ? SITE : page.label);
   useEffect(() => {
     document.title = pageTitle;
   }, [pageTitle]);
@@ -91,7 +92,7 @@ function Shell() {
   // An address has a page to itself, wherever it was typed.
   const jump = useCallback((params, anchor) => goTo(params.ip ? attackerParams(params) : params, anchor), []);
   const openSession = useCallback((id) => goTo(attackerParams({ session: id })), []);
-  const View = attacker ? AttackerPage : VIEWS[page.id];
+  const View = lost ? NotFoundPage : attacker ? AttackerPage : VIEWS[page.id];
 
   return (
     <CatalogueContext.Provider value={catalogue}>
@@ -129,7 +130,7 @@ function Shell() {
                     <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
                       <View ip={ip} session={session} onOpenSession={openSession} />
                       {/* The front page has just answered all of them. */}
-                      {attacker || page.id !== "overview" ? <NextQuestion page={attacker ? WHO : page} /> : <div className="h-20" />}
+                      {!lost && (attacker || page.id !== "overview") ? <NextQuestion page={attacker ? WHO : page} /> : <div className="h-20" />}
                     </Suspense>
                   </ErrorBoundary>
                 </div>

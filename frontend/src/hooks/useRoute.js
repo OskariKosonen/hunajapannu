@@ -10,15 +10,19 @@ import { pageById, resolveView } from "../lib/pages";
  * it stays the same the page stays mounted, so moving between two parts of a
  * page keeps everything the reader had open.
  *
- * @returns {{ page: object, ip: string, session: string, key: string, hash: string }}
+ * `lost` is a path the site does not have. The server answers every path with
+ * the same page, so telling is up to this one.
+ *
+ * @returns {{ page: object, ip: string, session: string, lost: boolean, key: string, hash: string }}
  */
 function readRoute() {
+  const lost = !["/", "/index.html"].includes(window.location.pathname);
   const params = new URLSearchParams(window.location.search);
   const raw = params.get("view");
   const { view, anchor, params: extra } = resolveView(raw);
   // An old name in the address bar becomes the present one, so that what gets
   // copied from it is the link that will last.
-  if (raw && (raw !== view || view === "overview")) {
+  if (!lost && raw && (raw !== view || view === "overview")) {
     replaceParams({ view: view === "overview" ? null : view, ...extra }, anchor ?? undefined);
   }
   const ip = params.get("ip") ?? "";
@@ -27,7 +31,8 @@ function readRoute() {
     page: pageById(view),
     ip,
     session,
-    key: ip || session ? `attacker:${ip || session}` : view,
+    lost,
+    key: lost ? "lost" : ip || session ? `attacker:${ip || session}` : view,
     hash: window.location.hash.slice(1),
   };
 }

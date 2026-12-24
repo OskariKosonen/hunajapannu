@@ -22,7 +22,8 @@ let lastMove = "load";
 
 const url = (params, hash) => {
   const qs = params.toString();
-  return `${window.location.pathname}${qs ? `?${qs}` : ""}${hash ? `#${hash}` : ""}`;
+  // Everything is at the root. From a mistyped path too, or it would come along.
+  return `/${qs ? `?${qs}` : ""}${hash ? `#${hash}` : ""}`;
 };
 const here = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
 const hashNow = () => window.location.hash.slice(1);
