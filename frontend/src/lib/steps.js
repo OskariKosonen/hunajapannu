@@ -15,10 +15,35 @@ import { closingParen } from "./shell/lex";
  * the fetch and the run, the part worth watching. Splits on ; and newlines
  * outside quotes, so a key or a string with a semicolon in it stays whole.
  */
-export function splitSteps(command) {
+export const splitSteps = (command) => locateSteps(command).map(({ step }) => step);
+
+/**
+ * The same steps with the lines they stand on, counted from 1, for showing a
+ * script with notes beside it. A step inside quotes can span several.
+ *
+ * @returns {Array<{ step: string, line: number, endLine: number }>}
+ */
+export function locateSteps(command) {
   const steps = [];
   let current = "";
+  let start = 0; // where `current` began in the command
   let quote = null;
+  // Counting on from the last step keeps this linear in a 100 kB script.
+  let line = 1;
+  let counted = 0;
+  const lineAt = (index) => {
+    for (; counted < index; counted++) if (command[counted] === "\n") line++;
+    return line;
+  };
+  const push = (end) => {
+    const step = current.trim();
+    if (step) {
+      const from = start + (current.length - current.trimStart().length);
+      steps.push({ step, line: lineAt(from), endLine: lineAt(end - (current.length - current.trimEnd().length)) });
+    }
+    current = "";
+    start = end + 1;
+  };
   for (let i = 0; i < command.length; i++) {
     const ch = command[i];
     if (quote) {
@@ -29,6 +54,11 @@ export function splitSteps(command) {
       }
       if (ch === quote) quote = null;
       current += ch;
+    } else if (ch === "\\") {
+      // Before a newline it joins two lines, and "\;" ends find's -exec, not
+      // the command.
+      current += ch + (command[i + 1] ?? "");
+      i++;
     } else if (ch === "'" || ch === '"') {
       quote = ch;
       current += ch;
@@ -45,14 +75,13 @@ export function splitSteps(command) {
       current += command.slice(i, stop);
       i = stop - 1;
     } else if (ch === ";" || ch === "\n") {
-      if (current.trim()) steps.push(current.trim());
-      current = "";
+      push(i);
     } else {
       current += ch;
     }
   }
-  if (current.trim()) steps.push(current.trim());
-  return steps.length ? steps : [command];
+  push(command.length);
+  return steps.length ? steps : [{ step: command, line: 1, endLine: lineAt(command.length) }];
 }
 
 // Droppers push keys and binaries through `echo` as one base64 run. Shown

@@ -11,10 +11,22 @@
  * The rules cover the commands this honeypot actually receives.
  *
  * Pure text in, text out. Nothing here runs or fetches anything.
+ *
+ * Exports
+ *   explainLines(command, session?)    a script line by line, for showing it with
+ *                                      notes beside the lines they belong to
+ *   explainScript(command, session?)   one command, step by step
+ *   explainStep(step)                  one step on its own
+ *   describeCommand(command, session?) one command in one sentence
+ *   summariseSession(events)           one visit in one or two sentences
+ *   startSession()                     what one command tells the next. Give each
+ *                                      command to one of the first four only,
+ *                                      since each of them moves the session on
  */
 
 import { closingParen, lex, wordText } from "./shell/lex";
-import { splitSteps } from "./steps";
+import { createStructure, scriptShape } from "./shell/structure";
+import { locateSteps, splitSteps } from "./steps";
 
 // How deep "sh -c 'sh -c …'" and $(…) are followed.
 const MAX_DEPTH = 4;
@@ -136,6 +148,8 @@ function targetPhrase(path, ctx) {
   return name;
 }
 
+const OWN_SCRIPT = "Deletes its own script file";
+
 const RULES = {
   uname(args) {
     const f = flagsOf(args);
@@ -154,7 +168,11 @@ const RULES = {
     return clause("system", `Asks for the ${list(parts)}`);
   },
   whoami: () => clause("account", "Asks which account it is logged in as"),
-  id: () => clause("account", "Asks which account it is logged in as and what it may do"),
+  id(args) {
+    const user = operands(args)[0];
+    if (!user) return clause("account", "Asks which account it is logged in as and what it may do");
+    return /^[\w.-]+$/.test(user) ? clause("users", `Looks up the account ${user}`) : null;
+  },
   groups: () => clause("account", "Asks which groups the account belongs to"),
   w: (args) => (args.length ? null : clause("users", "Lists who else is logged in and how busy the machine is")),
   who: () => clause("users", "Lists who else is logged in"),
@@ -332,7 +350,7 @@ const RULES = {
     const targets = operands(args);
     if (!targets.length) return null;
     const resolved = targets.map(ctx.resolve);
-    if (resolved.every((t) => t === "$0" || ctx.isSelf(t))) return clause("delete", "Deletes its own script file");
+    if (resolved.every((t) => t === "$0" || ctx.isSelf(t))) return clause("delete", OWN_SCRIPT);
     if (resolved.every((t) => /^\/var\/log\b/.test(t) || /(?:wtmp|btmp|lastlog)$/.test(t))) return clause("logs", "Deletes system logs");
     if (resolved.every((t) => /_history$/.test(t))) return clause("history", "Deletes the command history");
     if (resolved.length === 1 && /^(?:\.\/)?\*$/.test(resolved[0])) return clause("delete", "Deletes everything in the current folder");
@@ -757,6 +775,8 @@ function filterClause(program, args, cmd, ctx) {
   // Reading one known file among others is not the whole story.
   if (!path || paths.some((p) => p.includes("/") && !known(p)) || paths.filter(known).length > 1) return null;
   if (program === "sed" && /i/.test(flagsOf(args))) return null;
+  // How many bytes a file has is not what the file says.
+  if (program === "wc" && /[cm]/.test(flagsOf(args))) return null;
   return narrow(RULES.cat([path], ctx), path, [{ program, args }]);
 }
 
@@ -1026,11 +1046,20 @@ const opens = (step) =>
   !/^(?:function\s+)?[\w-]+\s*\(\)\s*\{.*\}$/.test(step);
 const closes = (step) => /^(?:fi|esac|done|\})(?:$|[\s)|&>])/.test(step);
 
-/** Explains a script's steps in order, carrying what one tells the next. */
-function explainSteps(steps, ctx) {
+const isScript = (steps) => steps.some((s) => s.startsWith("#!") || opens(s));
+
+/**
+ * Explains a script's steps in order, carrying what one tells the next.
+ *
+ * Told as a story, a step inside a condition is left out unless it matters.
+ * `everyBranch` keeps them all, for a script shown line by line, where the
+ * condition is on the page too. `before` sees each step before it is explained.
+ */
+function explainSteps(steps, ctx, { everyBranch = false, before = null } = {}) {
   let depth = 0;
   let heredoc = null;
-  const script = steps.some((s) => s.startsWith("#!") || opens(s));
+  let outside = null;
+  const script = isScript(steps);
   return steps.map((step, i) => {
     // The lines of a here-document are a file's contents, not commands.
     if (heredoc) {
@@ -1039,19 +1068,146 @@ function explainSteps(steps, ctx) {
     }
     const doc = step.match(/<<-?\s*(['"]?)([A-Za-z_]\w*)\1/);
     if (doc) heredoc = doc[2];
+    const read = before?.(step);
 
     if (closes(step)) {
       depth = Math.max(0, depth - 1);
-      return { step, clauses: null };
+      if (depth === 0 && outside) {
+        // Whether that branch was taken is unknown, and so is every variable
+        // it set: the name of the file fetched next must not come from it.
+        for (const [name, value] of ctx.vars) if (outside.get(name) !== value) ctx.vars.delete(name);
+        outside = null;
+      }
+      return { step, clauses: null, read };
     }
     const branch = depth > 0;
-    if (opens(step)) depth++;
+    if (opens(step)) {
+      if (depth === 0) outside = new Map(ctx.vars);
+      depth++;
+    }
 
     ctx.topLevel = ctx.depth === 0 && !script && i === steps.length - 1;
     let clauses = explainClauses(step, ctx);
-    if (clauses && branch && !clauses.every((c) => SAID_IN_BRANCH.has(c.kind))) clauses = null;
-    return { step, clauses };
+    if (clauses && branch && !everyBranch && !clauses.every((c) => SAID_IN_BRANCH.has(c.kind))) clauses = null;
+    return { step, clauses, read, branch };
   });
+}
+
+// True of the line, and no help to anybody reading it.
+const SAYS_NOTHING = new Set(["Prints a line of text", "Moves to another folder", "Lists files", "Stops running programs", "Runs a program"]);
+const useful = (text) => (text && !SAYS_NOTHING.has(text) ? text : null);
+
+// What a script is for, as opposed to how it goes about it.
+const ACTS = new Set([
+  // Not "delete": scripts mostly tidy up after themselves with it.
+  "download", "fetch", "run", "chmod", "key", "password", "account-change", "cron", "miner", "kill", "firewall",
+  "send", "receive", "packages", "scan", "history", "logs", "stop-service", "lock", "unlock",
+]);
+
+/**
+ * Notes on the steps of one line -> the line's one note.
+ *
+ * A short line is told step by step. A long one, or one with steps nobody
+ * explained, is summed up by what its commands do: "if arch is mips, then for
+ * anything else" means nothing with the middle missing.
+ */
+function joinNotes(pieces) {
+  const said = pieces.filter((p) => p.text);
+  if (!said.length) return null;
+  const partial = pieces.some((p) => !p.text && !p.silent);
+  if (partial || said.length > 5) {
+    const clauses = said.flatMap((p) => p.clauses ?? []).filter((c) => !c.minor);
+    const summed = clauses.length ? sentence(clauses, 4) : null;
+    return summed && partial ? `Among other things, ${lowerName(summed)}` : summed;
+  }
+  if (said.every((p) => p.plain && !p.lead)) return sentence(said.flatMap((p) => p.clauses), 4);
+  // "If arch is x86_64, sets …; if so, runs …; otherwise, stops …"
+  const note = said
+    .map((p, i) => {
+      if (i === 0) return p.lead ? `${p.lead}, ${lowerName(p.text)}` : p.text;
+      if (p.lead === "") return `, ${lowerName(p.text)}`;
+      return p.lead ? `; ${p.lead}, ${lowerName(p.text)}` : `, then ${lowerName(p.text)}`;
+    })
+    .join("");
+  return note[0].toUpperCase() + note.slice(1);
+}
+
+const lowerName = (text) => (/^[A-Z][a-z]/.test(text) ? lowerFirst(text) : text);
+
+/**
+ * A script line by line, each with a note where there is something certain to
+ * say. The notes say what a line does if it runs. Lines that only hold others
+ * together (fi, done, a closing bracket) have none.
+ *
+ * `key` marks the lines that fetch, run, delete or change something: the ones
+ * to show while the script is folded.
+ *
+ * @param {string} command as captured
+ * @param {object} [session] from startSession(), to carry on from earlier commands
+ * @returns {{ total: number, explained: number,
+ *             lines: Array<{ number: number, text: string, note: string|null, key: boolean }> }}
+ */
+export function explainLines(command, session = startSession()) {
+  if (typeof command !== "string" || !command.trim()) return { total: 0, explained: 0, lines: [] };
+  // Not a regex: /\n+$/ takes eleven seconds on a hundred thousand newlines.
+  let end = command.length;
+  while (command[end - 1] === "\n") end--;
+  const lines = command
+    .slice(0, end)
+    .split("\n")
+    .map((text, i) => ({ number: i + 1, text: text.replace(/\r$/, ""), note: null, key: false }));
+
+  const shebang = command.match(/^#!\s*(\S+)(?:[ \t]+(\S+))?/);
+  const language = shebang && (basename(shebang[1]) === "env" ? shebang[2] ?? "" : basename(shebang[1]));
+  if (shebang && !SHELLS.has(language)) {
+    // Python under these rules would be read as shell, and mostly wrongly.
+    const name = VERSION_NAMES[language.replace(/[\d.]+$/, "")];
+    if (name) lines[0].note = `Marks this as a ${name} script`;
+    return { total: lines.length, explained: name ? 1 : 0, lines };
+  }
+
+  const located = locateSteps(command);
+  const steps = located.map((s) => s.step);
+  const structure = createStructure({ ...scriptShape(steps), script: isScript(steps) }, session, (text) => explainClauses(text, session.nested()));
+  const found = explainSteps(steps, session, { everyBranch: true, before: structure.read });
+
+  // Beside a long script, "Prints “__START__”" repeats the line it stands by.
+  const long = lines.length > 5;
+  const marker = (clauses) => long && clauses.every((c) => c.kind === "print" && c.text.startsWith("Prints “"));
+
+  const byLine = new Map();
+  found.forEach(({ step, clauses, read, branch }, i) => {
+    const pieces = byLine.get(located[i].line) ?? [];
+    byLine.set(located[i].line, pieces);
+    const plain = (own, lead) => {
+      const text = own?.length && !marker(own) ? useful(sentence(own)) : null;
+      return { text, clauses: text ? own : null, plain: true, lead, silent: Boolean(own && !text) };
+    };
+    if (step.startsWith("#!")) pieces.push({ text: "Marks this as a shell script" });
+    else if (!read) pieces.push(plain(clauses));
+    else if (read.silent) pieces.push(read);
+    else {
+      if (read.text) pieces.push({ text: read.text, clauses: read.rest ? null : clauses });
+      if (read.rest) {
+        // "x86_64) BIN=a": explained again without what stood before it.
+        const again = structure.read(read.rest);
+        const own = read.text ? explainClauses(read.rest, session) : clauses;
+        const lead = read.lead ?? "";
+        pieces.push(again?.text ? { text: again.text, clauses: own, lead } : again?.silent ? again : { ...plain(own, lead), acts: own });
+      }
+    }
+    lines[located[i].line - 1].key ||= [clauses, pieces.at(-1)?.acts].some((c) => c?.some((d) => ACTS.has(d.kind) || (d.kind === "delete" && (!branch || d.text === OWN_SCRIPT))));
+  });
+
+  let last = null;
+  for (const line of lines) {
+    const note = joinNotes(byLine.get(line.number) ?? []);
+    // wget on one line and curl for the same file on the next: say it once.
+    line.note = note === last ? null : note;
+    if (note) last = note;
+    line.key &&= note !== null;
+  }
+  return { total: lines.length, explained: lines.filter((l) => l.note).length, lines };
 }
 
 /**
@@ -1087,7 +1243,7 @@ export function explainStep(step) {
 export function describeCommand(command, session) {
   const steps = explainScript(command, session);
   const clauses = steps.flatMap((s) => s.clauses ?? []);
-  const text = sentence(clauses, 4);
+  const text = useful(sentence(clauses, 4));
   if (!text) return null;
   // A lone marker or folder change says nothing about a script that does more.
   const partial = steps.some((s) => s.clauses === null && !s.step.startsWith("#"));
