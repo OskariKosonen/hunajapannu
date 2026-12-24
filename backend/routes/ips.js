@@ -25,6 +25,9 @@ const { recordClassSql } = require('../lib/record-class');
 const { shapeActivity, clientIdentity } = require('../lib/ip-profile');
 
 const SCAN_LIMIT = 20000;
+// How much of a command is matched and shown. A dropper names its download
+// server early; what follows this far in is payload.
+const COMMAND_HEAD = 4000;
 const STATEMENT_TIMEOUT_MS = 5000;
 const MAX_CONCURRENT = 4;
 
@@ -60,18 +63,28 @@ const sharedFingerprints = createCache({ max: 200, ttl: 10 * 60 * 1000 });
  * sorts by when it was replayed.
  */
 const PROFILE_SQL = `
-  WITH ev AS MATERIALIZED (
-    SELECT s.*,
-           CASE WHEN s.command IS NOT NULL
-                THEN ${recordClassSql('s.command', "sha256(convert_to(s.command, 'UTF8'))")}
-           END AS class,
-           (COALESCE(s.username, '') <> '' OR COALESCE(s.password, '') <> '') AS login
+  WITH raw AS MATERIALIZED (
+    -- Each command is read once, here: its opening for matching and display, a
+    -- hash for telling two apart, and its length. Long values are stored
+    -- compressed, out of line, and every expression that touches one unpacks it
+    -- again. One address sent 260 commands of 100 kB, and comparing those in
+    -- place took this query 40 seconds. The || '' below unpacks it, once.
+    SELECT ts, session_id, username, password, country_iso, asn, org, city,
+           left(cmd, ${COMMAND_HEAD})         AS command,
+           octet_length(cmd)                  AS command_length,
+           sha256(convert_to(cmd, 'UTF8'))    AS command_hash
       FROM (SELECT "timestamp" AS ts, session_id, username, password,
-                   NULLIF(command, '') AS command, country_iso, asn, org, city
+                   NULLIF(command, '') || '' AS cmd, country_iso, asn, org, city
               FROM cowrie_events
              WHERE src_ip BETWEEN $1::inet AND $1::inet
              ORDER BY src_ip DESC
              LIMIT $2) s
+  ),
+  ev AS MATERIALIZED (
+    SELECT raw.*,
+           CASE WHEN command IS NOT NULL THEN ${recordClassSql('command', 'command_hash')} END AS class,
+           (COALESCE(username, '') <> '' OR COALESCE(password, '') <> '') AS login
+      FROM raw
   ),
   -- The other end of the same index: the first row recorded for the address,
   -- which is older than anything in a capped scan.
@@ -95,7 +108,7 @@ const PROFILE_SQL = `
               count(DISTINCT username) FILTER (WHERE login)               AS usernames,
               count(DISTINCT (username, password)) FILTER (WHERE login)   AS pairs,
               count(*) FILTER (WHERE class = 'command')                   AS commands,
-              count(DISTINCT command) FILTER (WHERE class = 'command')    AS distinct_commands
+              count(DISTINCT command_hash) FILTER (WHERE class = 'command') AS distinct_commands
          FROM ev) t)                                                      AS totals,
     (SELECT to_jsonb(g) FROM (
        SELECT country_iso, asn, org, city FROM ev
@@ -106,17 +119,17 @@ const PROFILE_SQL = `
         GROUP BY ev.username, ev.password
         ORDER BY total DESC, min(ts) LIMIT 8) c)                     AS creds,
     (SELECT jsonb_agg(c) FROM (
-       SELECT left(command, 4000) AS command, length(command) AS length, count(*) AS total
+       SELECT min(command) AS command, min(command_length) AS length, count(*) AS total
          FROM ev WHERE class = 'command'
-        GROUP BY ev.command
+        GROUP BY command_hash
         -- Ties in the order they were run: most addresses run a script once,
         -- and that order is what makes the list readable as one.
         ORDER BY total DESC, min(ts) LIMIT 8) c)                     AS commands,
     (SELECT jsonb_agg(f.command) FROM (
-       SELECT left(command, 20000) AS command
+       SELECT min(command) AS command
          FROM ev
         WHERE class = 'command' AND command ~* '(https?|ftp)://|(wget|curl|tftp|fetch)\\s'
-        GROUP BY ev.command
+        GROUP BY command_hash
         ORDER BY count(*) DESC LIMIT 50) f)                               AS fetches,
     -- Captured files are stored without the session they came from, so they
     -- cannot be tied to an address, except where one of Cowrie's own log
