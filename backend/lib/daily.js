@@ -12,6 +12,8 @@
  * timezone back in, and the strings sort and compare correctly as they are.
  */
 
+const { recordClassSql } = require('./record-class');
+
 const DAY_MS = 86_400_000;
 
 // Five years. One event with a nonsense timestamp must not turn the series
@@ -34,25 +36,28 @@ const addDays = (day, n) => toDay(dayMs(day) + n * DAY_MS);
  * The range is on the bare timestamp column so idx_events_timestamp applies;
  * date_trunc() on the column would read the whole table.
  *
- * Empty strings are tested for, not only NULL. Until 25 July 2026 rows were
- * stored with command = '', and a plain IS NOT NULL called all 6M of them
- * commands: every day before that had as many commands as events, and no
- * connections at all.
+ * Commands go through the record classes. Until 25 July 2026 the forwarder
+ * stored Cowrie's own log messages in the command column ("New connection:",
+ * "Remote SSH version:"), one for nearly every event, and counting the column
+ * made every one of those days all commands.
  */
 const countDaySql = (day) => `
 INSERT INTO cowrie_daily (day, events, logins, commands, connections, unique_ips, sessions, counted_at)
 SELECT ${day},
        count(*),
-       count(*) FILTER (WHERE username <> '' OR password <> ''),
-       count(*) FILTER (WHERE command <> ''),
-       count(*) FILTER (WHERE COALESCE(username, '') = '' AND COALESCE(password, '') = ''
-                          AND COALESCE(command, '') = ''),
+       count(*) FILTER (WHERE login),
+       count(*) FILTER (WHERE typed AND NOT login),
+       count(*) FILTER (WHERE NOT typed AND NOT login),
        count(DISTINCT src_ip),
        count(DISTINCT session_id),
        now()
-  FROM cowrie_events
- WHERE "timestamp" >= (${day})::timestamp AT TIME ZONE 'UTC'
-   AND "timestamp" <  (${day} + 1)::timestamp AT TIME ZONE 'UTC'
+  FROM (SELECT src_ip, session_id,
+               COALESCE(username <> '' OR password <> '', false) AS login,
+               -- '' is one of the artifacts, so a missing command is none.
+               ${recordClassSql("COALESCE(command, '')", "sha256(convert_to(COALESCE(command, ''), 'UTF8'))")} = 'command' AS typed
+          FROM cowrie_events
+         WHERE "timestamp" >= (${day})::timestamp AT TIME ZONE 'UTC'
+           AND "timestamp" <  (${day} + 1)::timestamp AT TIME ZONE 'UTC') e
 ON CONFLICT (day) DO UPDATE SET
   events      = EXCLUDED.events,
   logins      = EXCLUDED.logins,
