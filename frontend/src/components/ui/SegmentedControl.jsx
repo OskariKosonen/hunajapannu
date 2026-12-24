@@ -18,7 +18,7 @@ const SegmentedControl = ({ options, value, onChange, label, className = "" }) =
           title={opt.title}
           onClick={() => onChange(opt.value)}
           className={cx(
-            "inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-[3px] text-sm transition-colors nav:min-h-9",
+            "inline-flex min-h-11 min-w-6 items-center justify-center gap-1.5 whitespace-nowrap border-b-[3px] text-sm transition-colors nav:min-h-9",
             active ? "border-honey text-fg" : "border-transparent text-fg-muted hover:text-fg"
           )}
         >
