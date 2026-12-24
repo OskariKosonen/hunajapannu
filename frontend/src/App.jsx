@@ -3,6 +3,7 @@ import AppHeader from "./components/AppHeader";
 import Sidebar from "./components/Sidebar";
 import SessionDrawer from "./components/SessionDrawer";
 import AttackerDrawer from "./components/AttackerDrawer";
+import CommandPalette from "./components/CommandPalette";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import OverviewView from "./views/OverviewView";
 import ActivityView from "./views/ActivityView";
@@ -26,6 +27,7 @@ import {
 } from "./components/ui/icons";
 import { goTo, useUrlState } from "./hooks/useUrlState";
 import { OpenIpContext } from "./hooks/useIpLink";
+import { usePaletteKeys } from "./hooks/usePaletteKeys";
 import { RefreshContext, useRefresh, useRefreshClock } from "./hooks/useRefresh";
 import { CatalogueContext } from "./hooks/useCatalogue";
 import { TitleContext } from "./hooks/useTitle";
@@ -111,6 +113,7 @@ function Shell() {
   // profile takes its place, and closing the session returns to the profile.
   const [openIpText, setOpenIpText] = useUrlState("ip", "", { push: true });
   const closeIp = useCallback(() => setOpenIpText(""), [setOpenIpText]);
+  const { paletteOpen, openPalette, closePalette } = usePaletteKeys();
   const active = TABS.find((t) => t.id === (ALIASES[rawView] || rawView)) || TABS[0];
 
   const navigate = useCallback(
@@ -144,6 +147,11 @@ function Shell() {
   );
   const openSession = useCallback((id) => setOpenSessionId(id || ""), [setOpenSessionId]);
   const closeSession = useCallback(() => setOpenSessionId(""), [setOpenSessionId]);
+
+  const jump = useCallback((params) => {
+    goTo(params);
+    if ("view" in params && window.scrollY > 0) window.scrollTo({ top: 0 });
+  }, []);
 
   const [titleDetail, setTitleDetail] = useState("");
   const sessionForTitle = openSessionId ? sessionApi.raw?.session || {} : null;
@@ -192,6 +200,7 @@ function Shell() {
               apiDown={apiDown}
               lastUpdated={lastUpdated}
               onRefresh={refresh}
+              onSearch={openPalette}
             />
 
             <main
@@ -259,6 +268,7 @@ function Shell() {
                 onClose={closeIp}
               />
             )}
+            {paletteOpen && <CommandPalette views={TABS} onGo={jump} onClose={closePalette} />}
           </div>
         </ApiStatusContext.Provider>
       </TitleContext.Provider>
