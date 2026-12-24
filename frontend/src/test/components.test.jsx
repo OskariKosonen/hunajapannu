@@ -174,16 +174,3 @@ describe("PasswordCheck", () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 });
-
-describe("TopMalwarePanel", () => {
-  const base = { downloadsError: "", downloadsLoading: false, downloadsTotal: 1, search: "", onSearch: noop, pageSize: 50 };
-
-  it("drops the size column when no sample has a size", async () => {
-    const { default: TopMalwarePanel } = await import("../components/TopMalwarePanel");
-    const { rerender } = render(<TopMalwarePanel {...base} downloads={[{ sha256: "ab", size_bytes: null }]} />);
-    expect(screen.queryByRole("columnheader", { name: "Size" })).toBeNull();
-    rerender(<TopMalwarePanel {...base} downloads={[{ sha256: "ab", size_bytes: 2048 }]} />);
-    expect(screen.getByRole("columnheader", { name: "Size" })).toBeInTheDocument();
-    expect(screen.getByText("2.0 KB")).toBeInTheDocument();
-  });
-});

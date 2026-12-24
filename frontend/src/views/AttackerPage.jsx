@@ -22,6 +22,7 @@ import { attackerAnswer } from "../lib/attackerAnswer";
 import { defangUrl } from "../lib/defang";
 import { describeCommand, summariseSession } from "../lib/explain";
 import { verdictText } from "../lib/files";
+import { fileOf } from "../lib/servers";
 import { countryFlag, countryName, formatDate, formatDuration, formatEventTime, formatNumber, formatTimestamp } from "../lib/format";
 import { replaceParams } from "../lib/nav";
 import { networkName } from "../lib/networks";
@@ -267,8 +268,6 @@ const Trace = ({ name, mono = true, children, link }) => (
 );
 
 const hostOf = (url) => url.match(/^[a-z]+:\/\/(?:[^/@]*@)?(\[[^\]]+\]|[^/:?#]+)/i)?.[1] ?? null;
-// Nothing for an address that ends in a slash: that names a folder.
-const fileOf = (url) => url.replace(/^[a-z]+:\/\/[^/]*/i, "").split(/[?#]/)[0].split("/").pop() || null;
 
 const spanText = (from, to) => (formatDate(from) === formatDate(to) ? `on ${formatDate(from)}` : `from ${formatDate(from)} to ${formatDate(to)}`);
 

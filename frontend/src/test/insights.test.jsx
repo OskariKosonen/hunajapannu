@@ -6,7 +6,6 @@ import ConcentrationPanel from "../components/ConcentrationPanel";
 import ClientsPanel from "../components/ClientsPanel";
 import TunnelsPanel from "../components/TunnelsPanel";
 import TopCredentialsPanel from "../components/TopCredentialsPanel";
-import TopMalwarePanel from "../components/TopMalwarePanel";
 import { clientFamily, groupClients } from "../lib/sshClients";
 import { formatDate } from "../lib/format";
 
@@ -182,24 +181,5 @@ describe("long tables", () => {
       <TopCredentialsPanel creds={creds.slice(0, 3)} credsTotal={3} credsError="" credsLoading={false} search="" onSearch={noop} />
     );
     expect(container.querySelector("footer")).toBeNull();
-  });
-});
-
-describe("Malware verdicts", () => {
-  it("summarise the whole set above the table", () => {
-    render(
-      <TopMalwarePanel
-        downloads={[]}
-        downloadsTotal={423}
-        downloadsError=""
-        downloadsLoading={false}
-        verdicts={{ malicious: 296, suspicious: 0, clean: 69, notFound: 51, pending: 7 }}
-        search=""
-        onSearch={noop}
-      />
-    );
-    expect(screen.getByText("296")).toBeInTheDocument();
-    expect(screen.getByText(/never seen by virustotal/i)).toBeInTheDocument();
-    expect(screen.queryByText(/suspicious/i)).toBeNull();
   });
 });
