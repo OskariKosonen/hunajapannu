@@ -60,9 +60,19 @@ export function resolveView(raw) {
  * behind; the pick, which means the same everywhere, comes along.
  */
 const PAGE_PARAMS = [
-  "ip", "session", "feed", "kind", "cmd", "tag", "cred", "file", "origins", "asn", "check", "days", "figure", "day",
+  "ip", "session", "feed", "kind", "cmd", "tag", "cred", "file", "origins", "asn", "country", "check", "days", "figure", "day",
   "verdict", "lifetime",
 ];
+
+/**
+ * Where a filter does its work, on pages where that is far down. A link that
+ * has the filter and names no part of the page lands there, and not above it:
+ * links from before the pages had parts are like that.
+ */
+const FILTER_ANCHORS = { who: { check: "check", asn: "networks", country: "networks", origins: "networks" } };
+
+export const filterAnchor = (id, params) =>
+  Object.entries(FILTER_ANCHORS[id] ?? {}).find(([key]) => params.get(key))?.[1] ?? "";
 
 /**
  * The query parameters that open a page, for goTo() and hrefFor().

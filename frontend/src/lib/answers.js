@@ -166,8 +166,8 @@ export function peerHeading(peers) {
   if (!total) return missing("peers", say`A botnet worm brings a list of other machines with it.`);
   const core = peers.distribution?.core;
   const detail = `From ${plural(peers.lists, "list")} caught here, ${n(peers.emptyLists)} of them empty.`;
-  if (!core) return changed("peers", say`A botnet worm named ${plural(total, "other machine")}.`, detail);
-  return ready("peers", say`A botnet worm named ${plural(total, "other machine")}. ${n(core)} of them ${core === 1 ? "was" : "were"} on 15 or more of its lists.`, detail);
+  if (!core) return changed("peers", say`A botnet worm listed ${plural(total, "other machine")}.`, detail);
+  return ready("peers", say`A botnet worm listed ${plural(total, "other machine")}. ${n(core)} of them ${core === 1 ? "was" : "were"} on 15 or more of its lists.`, detail);
 }
 
 /* ------------------------------------------------------------------------ */

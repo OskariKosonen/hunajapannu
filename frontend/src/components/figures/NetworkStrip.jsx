@@ -6,6 +6,8 @@ import { useMeasuredWidth } from "../../hooks/useMeasuredWidth";
 import { pickKey } from "../../lib/picks";
 import { networkName, shortNetworkName } from "../../lib/networks";
 import { formatNumber } from "../../lib/format";
+import { shareOf } from "../../lib/origins";
+import { plural } from "../../lib/parts";
 import { cx } from "../../lib/cx";
 
 /**
@@ -30,7 +32,7 @@ const fits = (name, width, height) => {
   return width >= 23 && name.length * CHAR + 24 <= height ? "down" : null;
 };
 
-const percent = (part, whole) => `${((part / whole) * 100).toFixed(1)}%`;
+const sent = (n) => `${plural(n.total, "event")} from ${plural(n.unique_ips, "address", "addresses")}`;
 
 const NetworkStrip = ({ concentration, networks }) => {
   const { pick, isPicked, toggle } = usePick();
@@ -51,7 +53,7 @@ const NetworkStrip = ({ concentration, networks }) => {
   const shown = blocks.find((n) => n.asn === hovered) ?? followed;
   usePickFact(
     "strip",
-    followed ? `${formatNumber(followed.total)} events from ${formatNumber(followed.unique_ips)} addresses.` : "",
+    followed ? `${sent(followed)}.` : "",
     { label: followed ? networkName(followed.org) : undefined }
   );
 
@@ -81,7 +83,9 @@ const NetworkStrip = ({ concentration, networks }) => {
                 onClick={() => toggle(id)}
                 style={{ flex: `0 0 calc(${(Number(n.total) / events) * 100}% - 2px)` }}
                 className={cx(
-                  "relative min-w-px cursor-pointer overflow-hidden transition-colors duration-100",
+                  "relative cursor-pointer overflow-hidden transition-colors duration-100",
+                  // Three pixels for the followed one, which may have a handful of events.
+                  followed && lit ? "min-w-[3px]" : "min-w-px",
                   lit ? "bg-honey" : hovered === n.asn ? "bg-accent" : "bg-data"
                 )}
               >
@@ -102,11 +106,12 @@ const NetworkStrip = ({ concentration, networks }) => {
               </div>
             );
           })}
-          {events > 0 && (
+          {/* With the blocks and not before, or it is pushed aside by them. */}
+          {blocks.length > 0 && (
             <div className="min-w-0 flex-1 bg-[repeating-linear-gradient(90deg,rgb(var(--data-2))_0_1px,transparent_1px_3px)]" />
           )}
         </div>
-        <div className="mt-2.5 flex min-h-[2.4rem] gap-0.5 text-sm" aria-hidden="true">
+        <div className="mt-2.5 flex min-h-14 gap-0.5 md:min-h-[2.4rem] text-sm" aria-hidden="true">
           {complete && (
             <>
               <div className="bleed-start border-t-2 border-honey pt-2 text-fg" style={{ width: `${share * 100}%` }}>
@@ -123,13 +128,13 @@ const NetworkStrip = ({ concentration, networks }) => {
         {shown ? (
           <>
             <strong>{networkName(shown.org)}</strong>
-            {formatNumber(shown.total)} events from {formatNumber(shown.unique_ips)} addresses, {percent(shown.total, events)} of
-            all.
+            {sent(shown)}, {shareOf(shown.total, events)} of
+            those whose network is known.
           </>
         ) : blocks.length > 0 ? (
           <>
             The largest is <PickLink pick={pickKey("asn", blocks[0].asn)}>{networkName(blocks[0].org)}</PickLink>, with{" "}
-            {formatNumber(blocks[0].total)} events from {formatNumber(blocks[0].unique_ips)} addresses.
+            {sent(blocks[0])}.
           </>
         ) : null}
       </Readout>

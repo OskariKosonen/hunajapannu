@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { movedBy, replaceParams, savedPosition, scrollWhenReady, trackEntries } from "../lib/nav";
-import { pageById, resolveView } from "../lib/pages";
+import { filterAnchor, pageById, resolveView } from "../lib/pages";
 
 /**
  * Which page the address asks for. Read when the address changes by a
@@ -33,7 +33,7 @@ function readRoute() {
     session,
     lost,
     key: lost ? "lost" : ip || session ? `attacker:${ip || session}` : view,
-    hash: window.location.hash.slice(1),
+    hash: window.location.hash.slice(1) || (lost || ip || session ? "" : filterAnchor(view, params)),
   };
 }
 

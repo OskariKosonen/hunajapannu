@@ -5,6 +5,7 @@ import { ErrorNotice } from "./ui/states";
 import { useIpProfile, noProfileMessage } from "../hooks/useIpProfile";
 import { attackerStory } from "../lib/attackerStory";
 import { formatDate } from "../lib/format";
+import { cx } from "../lib/cx";
 
 /**
  * "Is this address in my logs a known attacker?"
@@ -79,7 +80,7 @@ const IpCheck = ({ value, onCheck, className = "" }) => {
         </Button>
       </form>
       {/* Always present, so a screen reader hears the answer when it lands. */}
-      <div role="status" className="mt-5 max-w-[44em]">
+      <div role="status" className={cx("mt-5 max-w-[44em]", value && "min-h-[10em] sm:min-h-[5.5em]")}>
         {value && <Answer key={value} text={value} />}
       </div>
     </div>
