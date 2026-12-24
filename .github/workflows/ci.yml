@@ -223,17 +223,21 @@ jobs:
             "$("${PSQL[@]}" -qtA -c "SELECT count(*) FROM cowrie_iocs WHERE ioc_type = 'url'")"
 
           echo "--- daily counts: the backfill (migration 017) ---"
-          # Bare connections from before the seed, straight into the table: no
-          # username, command or network, so no other assertion sees them. Six
-          # days ago has two, four days ago one, and the day between nothing.
-          # The last one has empty strings where the others have NULL, which is
-          # how everything before 25 July 2026 is stored.
+          # Events from before the seed, with the triggers off, so that no other
+          # assertion sees them. Six days ago has two connections, and five days
+          # ago nothing. Four days ago is a day as it was stored before 25 July
+          # 2026: Cowrie's log messages are in the command column, beside the
+          # one command.
           day() { date -u -d "$1 days ago" +%F; }
           "${PSQL[@]}" -v ON_ERROR_STOP=1 -q -c "
+            SET session_replication_role = replica;
             INSERT INTO cowrie_events (\"timestamp\", src_ip, session_id, username, password, command) VALUES
               ('$(day 6) 00:00:00+00',     '198.51.100.200', 'ci-d1', NULL, NULL, NULL),
               ('$(day 6) 23:59:59.999+00', '198.51.100.200', 'ci-d2', NULL, NULL, NULL),
-              ('$(day 4) 12:00:00+00',     '198.51.100.201', 'ci-d3', '', '', '')"
+              ('$(day 4) 12:00:00+00',     '198.51.100.201', 'ci-d3', NULL, NULL, 'Remote SSH version: SSH-2.0-Go'),
+              ('$(day 4) 12:00:01+00',     '198.51.100.201', 'ci-d3', 'root', 'x', 'login attempt [root/x] succeeded'),
+              ('$(day 4) 12:00:02+00',     '198.51.100.201', 'ci-d3', '', '', 'ci-daily-typed'),
+              ('$(day 4) 12:00:03+00',     '198.51.100.201', 'ci-d3', NULL, NULL, '')"
           PAUSE=0 ../db/backfill/017_daily.sh "${PSQL[@]}" > /tmp/daily.log 2>&1 || {
             echo "  FAIL the daily backfill errored:"; tail -20 /tmp/daily.log; fail=1;
           }
@@ -242,13 +246,13 @@ jobs:
           # Both ends of the UTC day belong to it.
           assert "a day holds its first and last moment" "2|0|0|2|1|2" \
             "$("${PSQL[@]}" -qtA -c "SELECT events, logins, commands, connections, unique_ips, sessions FROM cowrie_daily WHERE day = '$(day 6)'")"
-          assert "an empty string is not a login or a command" "1|0|0|1" \
+          assert "a log message is not a command" "4|1|1|2" \
             "$("${PSQL[@]}" -qtA -c "SELECT events, logins, commands, connections FROM cowrie_daily WHERE day = '$(day 4)'")"
           assert "logins, commands and connections add up to events" "0" \
             "$("${PSQL[@]}" -qtA -c 'SELECT count(*) FROM cowrie_daily WHERE logins + commands + connections <> events')"
-          # Migration 019 on a day counted the old way: marked, and only that one.
+          # Migration 021 on a day counted the old way: marked, and only that one.
           "${PSQL[@]}" -q -c "UPDATE cowrie_daily SET commands = events WHERE day = '$(day 4)'"
-          "${PSQL[@]}" -q -f ../db/migrations/019_recount_daily.sql
+          "${PSQL[@]}" -q -f ../db/migrations/021_recount_daily_again.sql
           assert "a day that does not add up is marked for recounting" "$(day 4)" \
             "$("${PSQL[@]}" -qtA -c 'SELECT day FROM cowrie_daily_stale')"
           assert "a day with nothing stored is counted too" "0" \
