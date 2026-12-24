@@ -85,9 +85,9 @@ describe("attackerStory", () => {
 
   it("counts the sessions that ran something, out of all of them", () => {
     const p = { events: 90, sessions: 30, logins: 30, passwords: 30, commands: 45 };
-    expect(attackerStory(profile({ ...p, sessions_with_commands: 12 }, HOUR))).toMatch(/ran commands in 12 of its 30 sessions/);
-    expect(attackerStory(profile({ ...p, sessions_with_commands: 30 }, HOUR))).toMatch(/ran commands in all 30 of its sessions/);
-    expect(attackerStory(profile({ ...p, sessions: 2, sessions_with_commands: 2 }, HOUR))).toMatch(/ran commands in both of its sessions/);
+    expect(attackerStory(profile({ ...p, sessions_with_commands: 12 }, HOUR))).toMatch(/ran commands in 12 of its 30 visits/);
+    expect(attackerStory(profile({ ...p, sessions_with_commands: 30 }, HOUR))).toMatch(/ran commands in all 30 of its visits/);
+    expect(attackerStory(profile({ ...p, sessions: 2, sessions_with_commands: 2 }, HOUR))).toMatch(/ran commands in both of its visits/);
   });
 
   it("covers commands with no login on record", () => {

@@ -212,10 +212,25 @@ export function countryName(iso) {
 }
 
 // The countries whose English name takes an article mid-sentence.
-const WITH_ARTICLE = new Set(["NL", "US", "GB", "AE", "PH", "DO", "BS", "GM", "MV", "SC", "CF", "KM"]);
+const WITH_ARTICLE = new Set([
+  "AE", "BS", "CF", "CK", "DO", "FK", "FO", "GB", "GM", "KM", "KY", "MH", "MV", "NL",
+  "PH", "SB", "SC", "TC", "US", "VG", "VI",
+]);
+
+// Names written for a table: "Hong Kong SAR China", "Congo - Kinshasa".
+const IN_PROSE = {
+  HK: "Hong Kong",
+  MO: "Macao",
+  MM: "Myanmar",
+  CD: "the Democratic Republic of the Congo",
+  CG: "the Republic of the Congo",
+  PS: "the Palestinian territories",
+};
 
 /** "the Netherlands", "China": a country's name inside a sentence. */
 export function countryInProse(iso) {
+  const prose = IN_PROSE[String(iso ?? "").toUpperCase()];
+  if (prose) return prose;
   const name = countryName(iso);
   return iso && WITH_ARTICLE.has(iso.toUpperCase()) && !/^the /i.test(name) ? `the ${name}` : name;
 }
